@@ -95,19 +95,38 @@ class NeedInput { }
 class Fault extends Error { constructor(msg, code){ super(msg); this.fault = true; this.code = code || 139; } }
 
 function createRuntime(layout, o){
-  const stdinText = o.stdin || '', timeoutMs = o.timeoutMs || 8000, eofFlag = !!o.eof, runStart = Date.now(), baseTime = o.startTime || runStart;
-  const mem = new ArrayBuffer(layout.memSize), dv = new DataView(mem), u8 = new Uint8Array(mem);
+  const stdinText = o.stdin || '', timeoutMs = o.timeoutMs || 0, eofFlag = !!o.eof, runStart = Date.now(), baseTime = o.startTime || runStart;
+  let memSize = layout.memSize, mem;
+  for(;;){
+    try { mem = new ArrayBuffer(memSize); break; }
+    catch(e){ memSize = Math.floor(memSize / 2); if(memSize < layout.heapBase + (1 << 20)) throw new Fault('Cannot allocate memory for the program', 1); }
+  }
+  const dv = new DataView(mem), u8 = new Uint8Array(mem);
   const chunks = []; let outTotal = 0;
   const stdinBuf = Array.from(new TextEncoder().encode(stdinText || '')); let inPos = 0;
   let deadline = Date.now() + timeoutMs;
   let fnt = [null];
   const segv = a => { throw new Fault(`Segmentation fault (invalid memory access at address 0x${(a >>> 0).toString(16)})`); };
   const chk = (a, n) => { if(!(a >= 1024) || a + n > u8.length) segv(a); };
+  let pend = [], lastFlush = 0, dropped = false;
+  const MAX_OUT = o.maxOutput || 400 * 1024;   // 400 KB
   function write(stream, s){
+    let over = false;
+    if(outTotal + s.length > MAX_OUT){ s = s.slice(0, Math.max(0, MAX_OUT - outTotal)); over = true; }
     outTotal += s.length;
-    if(outTotal > 4e6) throw new Fault('Output limit exceeded (4 MB). Is there an infinite loop?', 1);
-    const last = chunks[chunks.length-1];
-    if(last && last.s === stream) last.t += s; else chunks.push({s:stream, t:s});
+    if(!dropped){
+      const last = chunks[chunks.length-1];
+      if(last && last.s === stream) last.t += s; else chunks.push({s:stream, t:s});
+      // huge output is only streamed to the page, never kept in memory a second time
+      if(o.onOutput && outTotal > 2e6){ dropped = true; chunks.length = 0; }
+    }
+    if(o.onOutput){
+      const pl = pend[pend.length-1];
+      if(pl && pl.s === stream) pl.t += s; else pend.push({s:stream, t:s});
+      const now = Date.now();
+      if(now - lastFlush > 50){ lastFlush = now; o.onOutput(pend); pend = []; }
+    }
+    if(over){ if(o.onOutput && pend.length){ o.onOutput(pend); pend = []; } throw new Fault('Output limit reached (400 KB). The program was stopped.', 1); }
   }
   const fpe = () => { throw new Fault('Floating point exception (integer division by zero)', 136); };
   const L = {};
@@ -142,7 +161,7 @@ function createRuntime(layout, o){
   L.$mod64 = (a, b) => b === 0n ? fpe() : a % b;
   L.$d2l = x => Number.isFinite(x) ? BigInt.asIntN(64, BigInt(Math.trunc(x))) : -(2n ** 63n);
   L.$d2ul = x => Number.isFinite(x) && x >= 0 ? BigInt.asUintN(64, BigInt(Math.trunc(x))) : 0n;
-  L.$chk = () => { if(Date.now() > deadline) throw new Fault(`Execution timed out after ${timeoutMs / 1000} s (infinite loop?)`, 124); };
+  L.$chk = () => { if(timeoutMs && Date.now() > deadline) throw new Fault(`Execution timed out after ${timeoutMs / 1000} s (infinite loop?)`, 124); };
   L.$overflow = () => { throw new Fault('Segmentation fault (stack overflow: infinite or too deep recursion?)'); };
   L.$setfnt = f => { fnt = f; };
 
@@ -471,6 +490,8 @@ function createRuntime(layout, o){
     lib: L,
     output: () => chunks,
     outLen: () => outTotal,
+    dropped: () => dropped,
+    flush: () => { if(o.onOutput && pend.length){ o.onOutput(pend); pend = []; } },
     stdinConsumed: () => inPos,
     restartClock: () => { deadline = Date.now() + timeoutMs; },
   };
