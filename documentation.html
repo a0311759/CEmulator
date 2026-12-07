@@ -620,8 +620,6 @@ int main(void) {
 const r = CC.run(comp, {stdin: "5\n", eof: true});   // r.chunks = [{stream: 1|2|3, text}], r.code, r.error
 console.log(r.chunks.map(c =&gt; c.text).join(""));</code></pre>
 
-<h2 id="tests">Tests</h2>
-<p>The <code>tests/</code> folder holds 15 C programs. <code>node tests/run_tests.js</code> compiles each with this compiler and with <code>gcc</code> and checks that the output and exit code match. The file <code>tests/t08_scanf_input.in</code> is sample input for one of them, and nothing else uses it. Run the tests after changing anything in <code>src/</code>. They need Node and <code>gcc</code>.</p>
 </main>
 <footer class="bottom"><span><a href="index.html">Compiler</a> · <a href="style.css">style.css</a> · <a href="cc.js">cc.js</a> · <a href="app.js">app.js</a></span></footer>
 </body></html>
