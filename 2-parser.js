@@ -1,6 +1,3 @@
-// Use the following to include this JavaScript file 
-// <script src="script1.js"></script>
-
 const KW_TYPE = new Set(['void','char','short','int','long','float','double','signed','unsigned','_Bool','struct','union','enum','const','volatile','static','extern','typedef','register','auto','inline','restrict','_Noreturn']);
 const KW_ALL = new Set([...KW_TYPE,'if','else','while','for','do','switch','case','default','break','continue','return','sizeof','goto']);
 const ASSIGN_OPS = new Set(['=','+=','-=','*=','/=','%=','&=','|=','^=','<<=','>>=']);
@@ -389,4 +386,4 @@ class Parser {
     if(t.t === 'op' && t.v === '('){ this.p++; const x = this.expr(); this.expect(')'); return x; }
     this.err(`expected expression before ${t.t === 'eof' ? 'end of input' : "'" + t.raw + "'"}`);
   }
-            }
+}
