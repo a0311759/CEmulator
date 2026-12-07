@@ -1,4 +1,8 @@
-function compile(src){
+
+// Use the following to include this JavaScript file 
+// <script src="script1.js"></script>
+
+function compile(src, opts){
   const macros = new Map(), ctx = {typedefs:new Map(), structs:new Map(), enums:new Map()};
   const pre = preprocess(PRELUDE, macros);
   const pitems = new Parser(expandTokens(lex(pre), macros, new Set()), ctx).parseUnit();
@@ -6,12 +10,12 @@ function compile(src){
   const toks = expandTokens(lex(preprocess(src, macros)), macros, new Set());
   const items = new Parser(toks, ctx).parseUnit();
   const libNames = new Set(pitems.filter(i => i.kind === 'proto').map(i => i.name));
-  const g = new Gen(ctx, libNames);
+  const g = new Gen(ctx, libNames, opts);
   g.compile(pitems.concat(items));
   const main = g.globals.get('main');
   if(!main || !main.defined) throw new CError("undefined reference to 'main'", 0);
-  const stackBase = alignUp(g.dataTop + 64, 16), stackEnd = stackBase + (1 << 20);
-  const layout = {stackBase, stackEnd, heapBase: alignUp(stackEnd, 16), memSize: 32 << 20};
+  const stackBase = alignUp(g.dataTop + 64, 16), stackEnd = stackBase + (32 << 20);
+  const layout = {stackBase, stackEnd, heapBase: alignUp(stackEnd, 16), memSize: 256 << 20};
   let js = `// ---- C program translated to JavaScript ----\n// memory: static data from 1024, stack ${stackBase}..${stackEnd}, heap after\n`;
   js += `let $sp = ${stackBase}, $k = 0;\nconst $STACK_END = ${stackEnd};\nfunction $tick(){ if (!(++$k & 1048575)) $chk(); }\n`;
   if(g.gtemps.length) js += `let ${g.gtemps.join(', ')};\n`;
@@ -57,5 +61,8 @@ function run(comp, o, legacyTimeout){
     else if(e instanceof RangeError) { error = /call stack/i.test(e.message) ? 'Segmentation fault (stack overflow)' : 'Segmentation fault (invalid memory access)'; code = 139; }
     else { error = 'Internal error: ' + (e && e.message); code = 1; }
   }
-  return {code, error, needInput, outLen: rt.outLen(), ms: Date.now() - t0, chunks: buildChunks(rt.output(), o.marks || [])};
+  rt.flush();
+  // very large output was already streamed to the page: don't send it a second time
+  const streamed = !!o.onOutput && rt.dropped();
+  return {code, error, needInput, streamed, outLen: rt.outLen(), ms: Date.now() - t0, chunks: streamed ? [] : buildChunks(rt.output(), o.marks || [])};
 }
