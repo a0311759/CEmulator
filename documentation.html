@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C Online Compiler Documentation</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head><body class="doc">
+<header class="top">
+  <h1>C Online Compiler</h1>
+  <nav><a href="index.html">Compiler</a><a href="documentation.html" aria-current="page">Documentation</a></nav>
+  <a class="btn" href="index.html">Open the compiler</a>
+</header>
+<main>
+<h2 id="overview">How this works</h2>
+<p>This site compiles C to JavaScript inside your browser, runs the result, and prints it in a console. Nothing is uploaded and nothing is saved in the browser. Your program's variables live in a 256 MB block of memory, so pointers, arrays, structs, <code>malloc</code> and <code>sizeof</code> behave the way they do in real C.</p>
+<p>This page has two parts: a <a href="#tutorial">C tutorial</a> where every example can be pasted into the compiler, and a <a href="#library">library reference</a> that lists which functions exist here and which are missing.</p>
+<ul class="toc">
+  <li><a href="#using">Using the page</a></li><li><a href="#tutorial">Tutorial</a></li><li><a href="#library">Library reference</a></li>
+  <li><a href="#limits">Limits</a></li><li><a href="#errors">Errors</a></li><li><a href="#files">Files and scripts</a></li><li><a href="#tests">Tests</a></li>
+</ul>
+
+<h2 id="using">Using the page</h2>
+<ul>
+<li>Pick an example from the list or write your own code, then press <b>Run</b> or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.</li>
+<li>When a program calls <code>scanf</code>, <code>getchar</code> or <code>fgets</code>, the console shows an input line. Type your answer and press <kbd>Enter</kbd> or click <b>Send</b>.</li>
+<li>For loops that read until the input ends, click <b>End input</b> or press <kbd>Ctrl</kbd>+<kbd>D</kbd>.</li>
+<li><b>Stop</b> cancels a program that never ends. <b>Download main.c</b> saves your code, <b>Download output</b> saves the console text, and <b>Open .c</b> loads a file.</li>
+</ul>
+<p class="note">A browser cannot pause a running program. After each line you send, the program restarts from the top with all earlier answers replayed, and the console is rebuilt with your typed text in place.</p>
+
+<h2 id="tutorial">C tutorial</h2>
+<p>C is a small, fast language where you manage memory yourself. A program is a set of functions, and execution starts in <code>main</code>. Each example below was run with this compiler and with <code>gcc</code>, and the output shown is what both printed.</p>
+
+<h3 id="t-first">1. Your first program</h3>
+<p><code>#include</code> pulls in declarations (here <code>printf</code> from <code>stdio.h</code>). <code>main</code> returns an <code>int</code> exit code, and <code>0</code> means success. Statements end with <code>;</code> and blocks use <code>{ }</code>. Comments are <code>/* ... */</code> or <code>// ...</code>.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    printf("Hello, World!\n");
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>Hello, World!
+</code></pre>
+
+
+<h3 id="t-types">2. Variables and types</h3>
+<p>A variable has a type that fixes its size and meaning. Sizes on this compiler match a 64-bit Linux gcc, except <code>size_t</code> (see <a href="#limits">Limits</a>).</p>
+<table>
+<tr><th>Type</th><th>Size</th><th>Holds</th><th><code>printf</code> format</th></tr>
+<tr><td><code>char</code></td><td>1 byte</td><td>one character or a small number (-128 to 127)</td><td><code>%c</code> or <code>%d</code></td></tr>
+<tr><td><code>short</code></td><td>2 bytes</td><td>whole numbers up to about 32 thousand</td><td><code>%d</code> (<code>%hd</code>)</td></tr>
+<tr><td><code>int</code></td><td>4 bytes</td><td>whole numbers up to about 2.1 billion</td><td><code>%d</code></td></tr>
+<tr><td><code>long</code>, <code>long long</code></td><td>8 bytes</td><td>whole numbers up to about 9.2e18 (exact)</td><td><code>%ld</code>, <code>%lld</code></td></tr>
+<tr><td><code>unsigned</code> versions</td><td>same</td><td>no negatives, twice the positive range</td><td><code>%u</code>, <code>%lu</code>, <code>%llu</code></td></tr>
+<tr><td><code>float</code></td><td>4 bytes</td><td>decimals, about 7 digits</td><td><code>%f</code></td></tr>
+<tr><td><code>double</code></td><td>8 bytes</td><td>decimals, about 15 digits</td><td><code>%f</code> (read with <code>%lf</code>)</td></tr>
+<tr><td><code>_Bool</code> / <code>bool</code></td><td>1 byte</td><td>0 or 1 (<code>true</code> and <code>false</code> are defined)</td><td><code>%d</code></td></tr>
+<tr><td>pointer (<code>int *</code>)</td><td>8 bytes</td><td>a memory address</td><td><code>%p</code></td></tr>
+</table>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    char c = 'A';
+    int age = 21;
+    long long big = 9000000000LL;
+    float f = 1.5f;
+    double pi = 3.14159265358979;
+    printf("%c %d %lld %.1f %.5f\n", c, age, big, f, pi);
+    printf("sizes: %d %d %d %d %d %d %d %d\n", (int)sizeof(char), (int)sizeof(short),
+           (int)sizeof(int), (int)sizeof(long), (int)sizeof(long long),
+           (int)sizeof(float), (int)sizeof(double), (int)sizeof(int *));
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>A 21 9000000000 1.5 3.14159
+sizes: 1 2 4 8 8 4 8 8
+</code></pre>
+
+
+<h3 id="t-printf">3. Printing with <code>printf</code></h3>
+<p>The first argument is a format string. Each <code>%</code> code is replaced by the next argument. A number between <code>%</code> and the letter sets the width, <code>-</code> left-aligns, <code>0</code> pads with zeros, and <code>.N</code> sets decimals (or the maximum length for <code>%s</code>). Write <code>%%</code> for a literal percent sign.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    printf("[%5d] [%-5d] [%05d] [%+d]\n", 42, 42, 42, 42);
+    printf("[%x] [%X] [%o] [%#x]\n", 255, 255, 8, 255);
+    printf("[%8.3f] [%.0f] [%e] [%g]\n", 3.14159, 2.5, 12345.678, 0.0001);
+    printf("[%c] [%s] [%10s] [%-6s] [%.2s]\n", 'A', "text", "right", "left", "cut");
+    printf("%ld %lld %u %5.1f%%\n", 123456789012L, -9876543210LL, 4000000000u, 99.5);
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>[   42] [42   ] [00042] [+42]
+[ff] [FF] [10] [0xff]
+[   3.142] [2] [1.234568e+04] [0.0001]
+[A] [text] [     right] [left  ] [cu]
+123456789012 -9876543210 4000000000  99.5%
+</code></pre>
+
+
+<h3 id="t-ops">4. Operators</h3>
+<p>Dividing two integers gives an integer, so <code>17 / 5</code> is <code>3</code>. Convert one side first, as in <code>(double)a / b</code>, to get <code>3.4</code>. <code>x++</code> yields the old value and then adds one, while <code>++x</code> adds one first. Do not use <code>x</code> twice in one expression if one use changes it, because the result is undefined.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    int a = 17, b = 5;
+    printf("%d %d %d %d %d\n", a + b, a - b, a * b, a / b, a % b);
+    printf("%.2f\n", (double)a / b);          /* cast first to get a real division */
+    printf("%d %d %d\n", a &gt; b, a == b, !(a &lt; b));
+    printf("%d %d %d %d %d\n", a &amp; b, a | b, a ^ b, a &lt;&lt; 2, a &gt;&gt; 1);
+    int x = 5;
+    x += 3; x *= 2; x -= 1;
+    int y = x++;                              /* y gets the old value, then x grows */
+    printf("%d %d\n", x, y);
+    printf("%d\n", ++x);                      /* ++x grows first, then yields the new value */
+    printf("%d\n", a &gt; b ? a : b);
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>22 12 85 3 2
+3.40
+1 0 1
+1 21 20 68 8
+16 15
+17
+17
+</code></pre>
+
+
+<h3 id="t-input">5. Reading input with <code>scanf</code></h3>
+<p>Pass the <em>address</em> of each variable with <code>&amp;</code>. Strings read with <code>%s</code> need no <code>&amp;</code> because an array name is already an address. Use <code>%d</code> for <code>int</code>, <code>%lf</code> for <code>double</code>, <code>%f</code> for <code>float</code>, <code>%c</code> for one character and <code>%s</code> for a word. Put a width on <code>%s</code> (such as <code>%31s</code>) so a long word cannot overflow the array. <code>scanf</code> returns how many values it read, or <code>EOF</code> at the end of input.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    char name[32];
+    int age;
+    double height;
+    printf("Name: ");
+    scanf("%31s", name);
+    printf("Age: ");
+    scanf("%d", &amp;age);
+    printf("Height: ");
+    scanf("%lf", &amp;height);
+    printf("%s is %d years old and %.2f m tall\n", name, age, height);
+    return 0;
+}</code></pre>
+<p class="lbl">Typed in the console:</p><pre class="out"><code>Alice
+21
+1.68
+</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>Name: Age: Height: Alice is 21 years old and 1.68 m tall
+</code></pre>
+
+<p>To read until the input ends, test the return value and click <b>End input</b> when you are done typing:</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    int x, sum = 0;
+    while (scanf("%d", &amp;x) == 1) sum += x;    /* stops at end of input (click End input) */
+    printf("sum = %d\n", sum);
+    return 0;
+}</code></pre>
+<p class="lbl">Typed in the console, then End input:</p><pre class="out"><code>4 5 6
+</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>sum = 15
+</code></pre>
+
+
+<h3 id="t-if">6. Decisions: <code>if</code> and <code>switch</code></h3>
+<p>Any non-zero value counts as true. <code>switch</code> compares an integer against constant <code>case</code> labels. Without <code>break</code> execution falls through into the next case.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    int score = 72;
+    if (score &gt;= 90) printf("A\n");
+    else if (score &gt;= 70) printf("B\n");
+    else printf("C\n");
+
+    for (int day = 1; day &lt;= 4; day++) {
+        switch (day) {
+            case 1: printf("Mon "); break;
+            case 2: printf("Tue "); break;
+            case 3:
+            case 4: printf("Midweek "); break;   /* case 3 falls through to case 4 */
+            default: printf("?");
+        }
+    }
+    printf("\n");
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>B
+Mon Tue Midweek Midweek 
+</code></pre>
+
+
+<h3 id="t-loops">7. Loops</h3>
+<p><code>for</code> is for counted loops, <code>while</code> tests before each pass, and <code>do ... while</code> tests after, so its body always runs once. <code>break</code> leaves the loop and <code>continue</code> jumps to the next pass.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    for (int i = 1; i &lt;= 5; i++) printf("%d ", i * i);
+    printf("\n");
+
+    int n = 5, fact = 1;
+    while (n &gt; 1) fact *= n--;
+    printf("5! = %d\n", fact);
+
+    int k = 10;
+    do { k -= 3; } while (k &gt; 0);            /* body runs at least once */
+    printf("%d\n", k);
+
+    for (int i = 1; i &lt;= 10; i++) {
+        if (i % 2 == 0) continue;             /* skip even numbers */
+        if (i &gt; 7) break;                     /* leave the loop */
+        printf("%d ", i);
+    }
+    printf("\n");
+
+    for (int row = 1; row &lt;= 4; row++) {
+        for (int col = 1; col &lt;= row; col++) putchar('*');
+        putchar('\n');
+    }
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>1 4 9 16 25 
+5! = 120
+-2
+1 3 5 7 
+*
+**
+***
+****
+</code></pre>
+
+
+<h3 id="t-func">8. Functions and recursion</h3>
+<p>Arguments are copied, so changing a parameter does not change the caller's variable. To change the original, pass its address (a pointer), as <code>swap</code> does. A function that calls itself needs a stopping case. Recursion deeper than a few thousand calls hits the browser's stack limit (see <a href="#limits">Limits</a>).</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int square(int x);                            /* prototype: declares the function */
+
+int square(int x) { return x * x; }
+
+void swap(int *a, int *b) { int t = *a; *a = *b; *b = t; }
+
+long long factorial(int n) { return n &lt;= 1 ? 1 : n * factorial(n - 1); }
+
+int fib(int n) { return n &lt; 2 ? n : fib(n - 1) + fib(n - 2); }
+
+int main(void) {
+    int x = 3, y = 9;
+    swap(&amp;x, &amp;y);                             /* pass addresses to change the originals */
+    printf("%d %d %d\n", square(7), x, y);
+    printf("%lld %d\n", factorial(20), fib(20));
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>49 9 3
+2432902008176640000 6765
+</code></pre>
+
+
+<h3 id="t-arrays">9. Arrays</h3>
+<p>An array holds a fixed number of values of one type, indexed from 0. C does not check bounds: writing past the end corrupts other memory. <code>sizeof a / sizeof a[0]</code> gives the element count. Arrays with a size known only at run time (<code>int v[n];</code>) are supported.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    int a[5] = {5, 3, 9, 1, 7};
+    int n = sizeof a / sizeof a[0];           /* number of elements */
+    for (int i = 0; i &lt; n - 1; i++)           /* bubble sort */
+        for (int j = 0; j &lt; n - 1 - i; j++)
+            if (a[j] &gt; a[j + 1]) { int t = a[j]; a[j] = a[j + 1]; a[j + 1] = t; }
+    for (int i = 0; i &lt; n; i++) printf("%d ", a[i]);
+    printf("\n");
+
+    int m[2][3] = {{1, 2, 3}, {4, 5, 6}};
+    int sum = 0;
+    for (int r = 0; r &lt; 2; r++) for (int c = 0; c &lt; 3; c++) sum += m[r][c];
+    printf("%d\n", sum);
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>1 3 5 7 9 
+21
+</code></pre>
+
+
+<h3 id="t-strings">10. Strings</h3>
+<p>A C string is a <code>char</code> array that ends with the character <code>'\0'</code>. The array must be big enough for the text plus that final zero. Compare strings with <code>strcmp</code>, never with <code>==</code>, which compares addresses.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+#include &lt;ctype.h&gt;
+
+int main(void) {
+    char s[32] = "Hello";                     /* a string is a char array ending in '\0' */
+    strcat(s, ", C!");
+    printf("%s (%d chars)\n", s, (int)strlen(s));
+    for (char *p = s; *p; p++) *p = toupper(*p);
+    printf("%s\n", s);
+    char t[16];
+    strcpy(t, "abc");
+    printf("%d %d\n", strcmp(t, "abd") &lt; 0, strcmp(t, "abc"));
+    printf("%s\n", strchr(s, ','));
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>Hello, C! (9 chars)
+HELLO, C!
+1 0
+, C!
+</code></pre>
+
+
+<h3 id="t-ptr">11. Pointers</h3>
+<p>A pointer stores the address of another variable. <code>&amp;x</code> is the address of <code>x</code>, and <code>*p</code> is the value stored at address <code>p</code>. Adding 1 to a pointer moves it by the size of the type it points to. Dereferencing <code>NULL</code> stops the program with a segmentation fault message.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    int v[4] = {10, 20, 30, 40};
+    int *p = v;                               /* an array name is the address of its first element */
+    printf("%d %d %d\n", *p, *(p + 2), p[3]);
+    p++;                                      /* moves by sizeof(int), not by 1 byte */
+    printf("%d %d\n", *p, (int)(&amp;v[3] - p));
+    int n = 5;
+    int *q = &amp;n;                              /* &amp; takes an address, * follows it */
+    *q = 99;
+    printf("%d\n", n);
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>10 30 40
+20 2
+99
+</code></pre>
+
+
+<h3 id="t-struct">12. Structs, unions, enums and typedef</h3>
+<p>A <code>struct</code> groups named fields. Use <code>.</code> on a struct and <code>-&gt;</code> on a pointer to a struct. A <code>union</code> stores all fields in the same bytes. An <code>enum</code> names integer constants, and <code>typedef</code> gives a type a shorter name.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+typedef struct { int x, y; } Point;
+enum Color { RED, GREEN = 5, BLUE };
+union Bits { int i; float f; };
+
+Point add(Point a, Point b) { Point r = {a.x + b.x, a.y + b.y}; return r; }
+
+int main(void) {
+    Point p = {1, 2}, q = {10, 20};
+    Point r = add(p, q);
+    Point *pp = &amp;r;
+    printf("%d %d | %d | %d\n", r.x, r.y, pp-&gt;x, (int)sizeof(Point));
+    printf("%d %d %d\n", RED, GREEN, BLUE);
+    union Bits u; u.f = 1.0f;
+    printf("%x\n", u.i);
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>11 22 | 11 | 8
+0 5 6
+3f800000
+</code></pre>
+
+
+<h3 id="t-heap">13. Dynamic memory</h3>
+<p><code>malloc</code> reserves memory that lives until you <code>free</code> it, which is how lists and trees are built. <code>calloc</code> zero-fills, and <code>realloc</code> resizes. Freeing the same pointer twice stops the program with "double free detected".</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+typedef struct Node { int val; struct Node *next; } Node;
+
+int main(void) {
+    Node *head = NULL;
+    for (int i = 1; i &lt;= 5; i++) {            /* build a linked list, newest first */
+        Node *n = malloc(sizeof(Node));
+        n-&gt;val = i * i;
+        n-&gt;next = head;
+        head = n;
+    }
+    for (Node *p = head; p; p = p-&gt;next) printf("%d -&gt; ", p-&gt;val);
+    printf("NULL\n");
+    while (head) { Node *next = head-&gt;next; free(head); head = next; }
+
+    int *a = calloc(4, sizeof(int));          /* calloc zero-fills */
+    a = realloc(a, 8 * sizeof(int));
+    a[7] = 42;
+    printf("%d %d\n", a[0], a[7]);
+    free(a);
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>25 -&gt; 16 -&gt; 9 -&gt; 4 -&gt; 1 -&gt; NULL
+0 42
+</code></pre>
+
+
+<h3 id="t-macro">14. The preprocessor</h3>
+<p>Lines starting with <code>#</code> are handled before compiling. <code>#define</code> creates constants and macros, and always wrap macro arguments in parentheses. <code>#ifdef</code>, <code>#ifndef</code>, <code>#if</code>, <code>#else</code> and <code>#endif</code> choose code. <code>#include</code> lines are accepted and ignored, because the library below is always available.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+#define SQUARE(x) ((x) * (x))
+#define MAX(a, b) ((a) &gt; (b) ? (a) : (b))
+#define SIZE 4
+#define DEBUG
+
+int main(void) {
+    printf("%d %d %d\n", SQUARE(3 + 1), MAX(4, 9), SIZE * 2);
+#ifdef DEBUG
+    printf("debug on\n");
+#endif
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>16 9 8
+debug on
+</code></pre>
+
+
+<h3 id="t-fp">15. Function pointers and <code>qsort</code></h3>
+<p>A function's name is its address, so it can be passed to another function. <code>qsort</code> sorts any array, and you supply the comparison function.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int cmp(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
+int twice(int x) { return 2 * x; }
+int apply(int (*f)(int), int v) { return f(v); }
+
+int main(void) {
+    int v[] = {42, 7, 19, 3, 88, 1};
+    qsort(v, 6, sizeof(int), cmp);            /* qsort calls cmp through a function pointer */
+    for (int i = 0; i &lt; 6; i++) printf("%d ", v[i]);
+    printf("\n%d\n", apply(twice, 21));
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>1 3 7 19 42 88 
+42
+</code></pre>
+
+
+<h3 id="t-rand">16. Random numbers</h3>
+<p><code>rand()</code> follows the glibc algorithm. With <code>srand(1)</code> it gives the same numbers as gcc on Linux. Seed with <code>srand(time(NULL))</code> for different numbers each run.</p>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    srand(1);                                 /* same seed, same numbers as gcc on Linux */
+    for (int i = 0; i &lt; 3; i++) printf("%d ", rand() % 100);
+    printf("\n");
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>83 86 77 
+</code></pre>
+
+
+<h3 id="t-mistakes">17. Common mistakes</h3>
+<table>
+<tr><th>Mistake</th><th>What happens</th><th>Fix</th></tr>
+<tr><td><code>printf("%d ", i + "/n")</code></td><td>Adds <code>i</code> to the address of the text <code>"/n"</code>, so you see 1025, 1026, ...</td><td>Use <code>"\n"</code> and pass <code>i</code> by itself.</td></tr>
+<tr><td><code>scanf("%d", n)</code></td><td>Writes to a bad address, usually a segmentation fault.</td><td>Pass the address: <code>&amp;n</code>.</td></tr>
+<tr><td><code>if (a = 5)</code></td><td>Assigns 5 and is always true.</td><td>Compare with <code>==</code>.</td></tr>
+<tr><td><code>if (s == "yes")</code></td><td>Compares addresses, not text.</td><td>Use <code>strcmp(s, "yes") == 0</code>.</td></tr>
+<tr><td><code>a / b</code> with two ints</td><td>Drops the decimals.</td><td>Cast one side: <code>(double)a / b</code>.</td></tr>
+<tr><td>Loop <code>i &lt;= n</code> over an array of <code>n</code></td><td>Reads one element past the end.</td><td>Use <code>i &lt; n</code>.</td></tr>
+<tr><td>Using a variable before setting it</td><td>Contains leftover data from earlier calls.</td><td>Give every variable a value.</td></tr>
+<tr><td><code>char s[5] = "hello"</code></td><td>No room for the final <code>'\0'</code>.</td><td>Use <code>char s[6]</code> or <code>char s[] = "hello"</code>.</td></tr>
+</table>
+<pre class="ex"><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    for (int i = 1; i &lt;= 5; i++) {
+        printf("%d\n", i);                    /* "\n" is the newline escape, not "/n" */
+    }
+    int a = 7, b = 2;
+    printf("%d vs %.1f\n", a / b, (double)a / b);   /* integer division drops the .5 */
+    return 0;
+}</code></pre>
+<p class="lbl">Output:</p>
+<pre class="out"><code>1
+2
+3
+4
+5
+3 vs 3.5
+</code></pre>
+
+
+<h2 id="library">Library reference</h2>
+<p>Every <code>#include</code> line is accepted, but only the functions listed as available exist. Calling a missing function gives <code>error: implicit declaration of function 'name'</code>. Functions marked <em>note</em> behave differently from the standard.</p>
+
+<h3 id="l-stdio">stdio.h</h3>
+<table>
+<tr><th>Available</th><th>What it does</th></tr>
+<tr><td><code>printf(fmt, ...)</code></td><td>Print formatted text to the console.</td></tr>
+<tr><td><code>fprintf(f, fmt, ...)</code></td><td>Like <code>printf</code>; <code>stdout</code> and <code>stderr</code> work. <code>stderr</code> text appears in red.</td></tr>
+<tr><td><code>sprintf(buf, fmt, ...)</code>, <code>snprintf(buf, n, fmt, ...)</code></td><td>Format into a char array. Prefer <code>snprintf</code>, which cannot overflow the buffer.</td></tr>
+<tr><td><code>scanf(fmt, ...)</code>, <code>fscanf(stdin, fmt, ...)</code>, <code>sscanf(str, fmt, ...)</code></td><td>Read values: <code>%d %i %u %x %o %f %lf %c %s %[set]</code>, widths, <code>%*d</code> to skip. <em>note:</em> <code>fscanf</code> always reads the console.</td></tr>
+<tr><td><code>puts(s)</code>, <code>putchar(c)</code>, <code>fputs(s, f)</code>, <code>fputc(c, f)</code>, <code>putc(c, f)</code></td><td>Print a string with newline, one character, or to a stream.</td></tr>
+<tr><td><code>getchar()</code>, <code>fgetc(f)</code>, <code>getc(f)</code></td><td>Read one character. Return <code>EOF</code> (-1) at the end of input.</td></tr>
+<tr><td><code>fgets(buf, n, stdin)</code>, <code>gets(buf)</code></td><td>Read a line. <code>fgets</code> keeps the newline and respects <code>n</code>. <code>gets</code> is unsafe, so avoid it.</td></tr>
+<tr><td><code>fflush(f)</code>, <code>feof(f)</code>, <code>perror(s)</code></td><td><code>fflush</code> does nothing (output is never buffered). <code>feof</code> tests end of input. <em>note:</em> <code>perror</code> prints <code>s: error</code>.</td></tr>
+<tr><td><code>fopen</code>, <code>fclose</code></td><td><em>note:</em> <code>fopen</code> always returns <code>NULL</code>, because browsers cannot open files for a program.</td></tr>
+<tr><td><code>stdin</code>, <code>stdout</code>, <code>stderr</code>, <code>FILE</code>, <code>EOF</code>, <code>BUFSIZ</code></td><td>Standard streams and constants.</td></tr>
+</table>
+<p><b>Missing:</b> <code>fread</code>, <code>fwrite</code>, <code>fseek</code>, <code>ftell</code>, <code>rewind</code>, <code>ungetc</code>, <code>remove</code>, <code>rename</code>, <code>tmpfile</code>, <code>setbuf</code>, <code>vprintf</code> and the <code>v...</code> family, and <code>%a</code> in <code>printf</code>.</p>
+
+<h3 id="l-stdlib">stdlib.h</h3>
+<table>
+<tr><th>Available</th><th>What it does</th></tr>
+<tr><td><code>malloc(n)</code>, <code>calloc(n, size)</code>, <code>realloc(p, n)</code>, <code>free(p)</code></td><td>Heap memory. Returns <code>NULL</code> when memory runs out. Bad or repeated <code>free</code> stops the program.</td></tr>
+<tr><td><code>atoi(s)</code>, <code>atol(s)</code>, <code>atof(s)</code></td><td>Convert text to <code>int</code>, <code>long</code>, <code>double</code>.</td></tr>
+<tr><td><code>strtol(s, &amp;end, base)</code>, <code>strtod(s, &amp;end)</code></td><td>Convert text and report where parsing stopped.</td></tr>
+<tr><td><code>abs(x)</code>, <code>labs(x)</code>, <code>llabs(x)</code></td><td>Absolute value.</td></tr>
+<tr><td><code>rand()</code>, <code>srand(seed)</code>, <code>RAND_MAX</code></td><td>Pseudo-random numbers using the glibc algorithm.</td></tr>
+<tr><td><code>exit(code)</code>, <code>abort()</code>, <code>EXIT_SUCCESS</code>, <code>EXIT_FAILURE</code></td><td>End the program. <code>abort</code> exits with code 134.</td></tr>
+<tr><td><code>qsort(base, n, size, cmp)</code></td><td>Sort an array using your comparison function.</td></tr>
+</table>
+<p><b>Missing:</b> <code>bsearch</code> (write a binary search loop), <code>div</code>, <code>ldiv</code>, <code>getenv</code>, <code>system</code>, <code>atexit</code>, <code>strtoul</code>, <code>strtoll</code>, <code>atoll</code>, <code>strtof</code>.</p>
+
+<h3 id="l-string">string.h</h3>
+<table>
+<tr><th>Available</th><th>What it does</th></tr>
+<tr><td><code>strlen(s)</code></td><td>Number of characters before the final zero.</td></tr>
+<tr><td><code>strcpy(d, s)</code>, <code>strncpy(d, s, n)</code></td><td>Copy a string. <code>d</code> must be large enough.</td></tr>
+<tr><td><code>strcat(d, s)</code>, <code>strncat(d, s, n)</code></td><td>Append a string to <code>d</code>.</td></tr>
+<tr><td><code>strcmp(a, b)</code>, <code>strncmp(a, b, n)</code></td><td>Returns 0 when equal, negative when <code>a</code> sorts first, positive otherwise.</td></tr>
+<tr><td><code>strchr(s, c)</code>, <code>strrchr(s, c)</code>, <code>strstr(s, sub)</code></td><td>Find a character (first, last) or a substring. Return <code>NULL</code> when not found.</td></tr>
+<tr><td><code>strdup(s)</code></td><td>Copy a string into new <code>malloc</code> memory. Call <code>free</code> on the result.</td></tr>
+<tr><td><code>strtok(s, delims)</code></td><td>Split a string into tokens. It modifies <code>s</code>, and only one split can run at a time.</td></tr>
+<tr><td><code>memset(p, c, n)</code>, <code>memcpy(d, s, n)</code>, <code>memmove(d, s, n)</code>, <code>memcmp(a, b, n)</code></td><td>Fill, copy, copy with overlap, and compare raw bytes.</td></tr>
+</table>
+<p><b>Missing:</b> <code>memchr</code>, <code>strspn</code>, <code>strcspn</code>, <code>strpbrk</code>, <code>strerror</code>, <code>strnlen</code>, <code>strndup</code>, <code>strcasecmp</code>, <code>strtok_r</code>. For case-insensitive comparison, lower-case both strings with <code>tolower</code> first.</p>
+
+<h3 id="l-ctype">ctype.h</h3>
+<p><b>Available:</b> <code>isalpha</code>, <code>isdigit</code>, <code>isalnum</code>, <code>isspace</code>, <code>isupper</code>, <code>islower</code>, <code>ispunct</code>, <code>isxdigit</code>, <code>isprint</code>, <code>toupper</code>, <code>tolower</code>. Each takes a character and returns non-zero for true.<br>
+<b>Missing:</b> <code>isgraph</code>, <code>iscntrl</code>, <code>isblank</code>, <code>isascii</code>.</p>
+
+<h3 id="l-math">math.h</h3>
+<table>
+<tr><th>Available</th><th>What it does</th></tr>
+<tr><td><code>sqrt</code>, <code>cbrt</code>, <code>pow(x, y)</code>, <code>hypot(x, y)</code></td><td>Roots, powers and hypotenuse.</td></tr>
+<tr><td><code>sin</code>, <code>cos</code>, <code>tan</code>, <code>asin</code>, <code>acos</code>, <code>atan</code>, <code>atan2(y, x)</code>, <code>sinh</code>, <code>cosh</code>, <code>tanh</code></td><td>Trigonometry in radians.</td></tr>
+<tr><td><code>exp</code>, <code>log</code>, <code>log10</code>, <code>log2</code></td><td>Exponential and logarithms (<code>log</code> is natural).</td></tr>
+<tr><td><code>floor</code>, <code>ceil</code>, <code>round</code>, <code>trunc</code>, <code>fabs</code>, <code>fmod</code>, <code>fmin</code>, <code>fmax</code></td><td>Rounding, absolute value, remainder, minimum and maximum. <code>round</code> rounds halves away from zero.</td></tr>
+<tr><td><code>sqrtf</code>, <code>powf</code>, <code>fabsf</code>, <code>floorf</code>, <code>ceilf</code>, <code>sinf</code>, <code>cosf</code></td><td><code>float</code> versions.</td></tr>
+<tr><td><code>isnan(x)</code>, <code>isinf(x)</code></td><td>Test for not-a-number and infinity.</td></tr>
+<tr><td><code>M_PI</code>, <code>M_E</code>, <code>M_SQRT2</code>, <code>M_LN2</code>, <code>HUGE_VAL</code>, <code>INFINITY</code>, <code>NAN</code></td><td>Constants.</td></tr>
+</table>
+<p><b>Missing:</b> <code>lround</code>, <code>llround</code>, <code>rint</code>, <code>nearbyint</code>, <code>ldexp</code>, <code>frexp</code>, <code>modf</code>, <code>log1p</code>, <code>expm1</code>, <code>copysign</code>, <code>fma</code>, <code>erf</code>, <code>tgamma</code>, <code>asinh</code> family, <code>isfinite</code>, <code>signbit</code>, the other <code>float</code> versions (<code>tanf</code>, <code>expf</code>, <code>logf</code>, ...), and <code>M_PI_2</code>. There is no need to link with <code>-lm</code>.</p>
+
+<h3 id="l-time">time.h</h3>
+<p><b>Available:</b> <code>time(NULL)</code> (seconds since 1970), <code>clock()</code> with <code>CLOCKS_PER_SEC</code>, and the types <code>time_t</code> and <code>clock_t</code>. <code>sleep</code> and <code>usleep</code> exist but return at once without waiting.<br>
+<b>Missing:</b> <code>struct tm</code>, <code>localtime</code>, <code>gmtime</code>, <code>mktime</code>, <code>strftime</code>, <code>difftime</code>, <code>ctime</code>, <code>nanosleep</code>.</p>
+
+<h3 id="l-misc">Other headers</h3>
+<table>
+<tr><th>Header</th><th>Available</th><th>Missing</th></tr>
+<tr><td><code>assert.h</code></td><td><code>assert(cond)</code>. A failed check prints the message and exits with code 134.</td><td></td></tr>
+<tr><td><code>limits.h</code></td><td><code>INT_MAX</code>, <code>INT_MIN</code>, <code>UINT_MAX</code>, <code>LONG_MAX</code>, <code>LONG_MIN</code>, <code>LLONG_MAX</code>, <code>LLONG_MIN</code>, <code>ULONG_MAX</code>, <code>ULLONG_MAX</code>, <code>SHRT_MAX</code>, <code>SHRT_MIN</code>, <code>USHRT_MAX</code>, <code>CHAR_BIT</code>, <code>CHAR_MAX</code>, <code>CHAR_MIN</code>, <code>SCHAR_MAX</code>, <code>UCHAR_MAX</code></td><td></td></tr>
+<tr><td><code>stdint.h</code></td><td>Types <code>int8_t</code> to <code>int64_t</code>, <code>uint8_t</code> to <code>uint64_t</code>, <code>intptr_t</code>, <code>uintptr_t</code>. Limits <code>INT32_MAX</code>, <code>INT32_MIN</code>, <code>UINT32_MAX</code>, <code>INT64_MAX</code>, <code>INT64_MIN</code>, <code>UINT64_MAX</code>, <code>SIZE_MAX</code></td><td><code>INT8_MAX</code>, <code>INT16_MAX</code>, <code>UINT8_MAX</code>, <code>UINT16_MAX</code></td></tr>
+<tr><td><code>stdbool.h</code></td><td><code>bool</code>, <code>true</code>, <code>false</code></td><td></td></tr>
+<tr><td><code>stddef.h</code></td><td><code>NULL</code>, <code>size_t</code>, <code>ptrdiff_t</code>, <code>wchar_t</code> (as a plain <code>int</code>)</td><td><code>offsetof</code></td></tr>
+<tr><td><code>float.h</code></td><td><code>DBL_MAX</code>, <code>DBL_MIN</code>, <code>DBL_EPSILON</code>, <code>FLT_MAX</code>, <code>FLT_EPSILON</code></td><td><code>FLT_MIN</code>, <code>DBL_DIG</code>, <code>FLT_DIG</code></td></tr>
+<tr><td><code>inttypes.h</code></td><td></td><td>Everything, including <code>PRId64</code>. Use <code>%lld</code> instead.</td></tr>
+<tr><td><code>errno.h</code>, <code>stdarg.h</code>, <code>setjmp.h</code>, <code>signal.h</code>, <code>locale.h</code>, <code>wchar.h</code>, <code>complex.h</code>, <code>threads.h</code></td><td></td><td>Everything. You cannot write your own <code>printf</code>-style function with <code>...</code>.</td></tr>
+</table>
+
+<h3 id="l-lang">Language features</h3>
+<table>
+<tr><th>Works</th><th>Missing</th></tr>
+<tr><td>Functions and recursion, <code>if</code>, <code>switch</code>, <code>for</code>, <code>while</code>, <code>do</code>, <code>break</code>, <code>continue</code>, the ternary and comma operators. All integer and floating types. Pointers, pointer arithmetic, 1D, 2D and variable-length arrays, strings, <code>struct</code>, <code>union</code>, <code>enum</code>, <code>typedef</code>, function pointers, designated initializers (<code>{.x = 1}</code>), compound literals (<code>(Point){1, 2}</code>), <code>static</code> locals, <code>#define</code> with arguments, <code>#</code> and <code>##</code>.</td>
+<td><code>goto</code> and labels, bit-fields, functions that take <code>...</code>, <code>_Complex</code>, <code>_Atomic</code>, <code>inline</code> assembly, and reading or writing real files.</td></tr>
+</table>
+
+<h2 id="limits">Limits</h2>
+<ul>
+<li><b>Time:</b> none. Programs run in a background worker so the page stays responsive. Click <b>Stop</b> to cancel.</li>
+<li><b>Output:</b> 400 KB per run (about 20,000 lines). The program stops with a message when it reaches that, so a runaway <code>printf</code> loop cannot crash the page.</li>
+<li><b>Memory:</b> 256 MB for the whole program, including a 32 MB stack. If the browser refuses that much, a smaller block is used automatically.</li>
+<li><b>Recursion depth:</b> the one hard limit. Recursion uses the browser's JavaScript stack, which allows roughly 5,000 to 10,000 nested calls in the worker and 10,000 to 20,000 on the page's own thread. On overflow the program is retried once on the page's thread. Real C allows far more, so summing 1 to 100000 recursively ends in "stack overflow". Write it as a loop instead.</li>
+<li><b>Differences from a 64-bit compiler:</b> pointers take 8 bytes in memory, but <code>size_t</code> is a 32-bit <code>unsigned int</code>. Evaluation order of function arguments is left to right (the C standard leaves it unspecified).</li>
+<li><b>Opened from a file:</b> browsers block workers for pages opened by double-clicking. The compiler then runs on the page's thread with a 20 second time limit and no Stop button. Serve the folder, for example with <code>python3 -m http.server</code>, and open <code>http://localhost:8000/</code>.</li>
+</ul>
+
+<h2 id="errors">Errors</h2>
+<table>
+<tr><th>Message</th><th>Meaning</th></tr>
+<tr><td><code>main.c:7: error: ...</code></td><td>Compile error at that line: syntax, an undeclared name, a wrong argument count, and similar.</td></tr>
+<tr><td><code>implicit declaration of function 'x'</code></td><td>The function does not exist here. Check the <a href="#library">library reference</a>.</td></tr>
+<tr><td><code>undefined reference to 'x'</code></td><td>A function is declared but never defined.</td></tr>
+<tr><td><code>Segmentation fault (invalid memory access ...)</code></td><td>The program read or wrote memory it does not own, such as a <code>NULL</code> pointer or an index far outside an array.</td></tr>
+<tr><td><code>Segmentation fault (stack overflow ...)</code></td><td>Recursion went too deep or never ended.</td></tr>
+<tr><td><code>Floating point exception (integer division by zero)</code></td><td>Integer <code>/</code> or <code>%</code> by zero.</td></tr>
+<tr><td><code>free(): double free detected</code>, <code>free(): invalid pointer</code></td><td><code>free</code> was given a pointer twice, or one that did not come from <code>malloc</code>.</td></tr>
+<tr><td><code>Output limit reached (400 KB)</code></td><td>The program printed too much and was stopped.</td></tr>
+</table>
+
+<h2 id="files">Files and scripts</h2>
+<p><code>index.html</code> loads everything with three tags: <code>&lt;link rel="stylesheet" href="style.css"&gt;</code> in the head, then <code>&lt;script src="cc.js"&gt;</code> and <code>&lt;script src="app.js"&gt;</code> at the end of the body. <code>app.js</code> starts <code>worker.js</code>, which loads <code>cc.js</code> again in the background.</p>
+<table>
+<tr><th>File</th><th>Job</th></tr>
+<tr><td><a href="index.html">index.html</a></td><td>The compiler page.</td></tr>
+<tr><td><a href="documentation.html">documentation.html</a></td><td>This page. Uses the same <code>style.css</code>.</td></tr>
+<tr><td><a href="style.css">style.css</a></td><td>Styles and light and dark colors for both pages.</td></tr>
+<tr><td><a href="app.js">app.js</a></td><td>Editor, syntax colors, console, input prompt, Stop button, downloads.</td></tr>
+<tr><td><a href="worker.js">worker.js</a></td><td>Runs the compiled program in the background and streams its output.</td></tr>
+<tr><td><a href="cc.js">cc.js</a></td><td>The compiler and runtime in one file, built from the files below by <a href="build.sh">build.sh</a>.</td></tr>
+<tr><td><a href="src/1-front.js">src/1-front.js</a></td><td>Types, lexer, preprocessor and macros.</td></tr>
+<tr><td><a href="src/2-parser.js">src/2-parser.js</a></td><td>Parser: declarations, statements, expressions.</td></tr>
+<tr><td><a href="src/3-gen.js">src/3-gen.js</a></td><td>Code generator: turns the parsed C into JavaScript.</td></tr>
+<tr><td><a href="src/4-runtime.js">src/4-runtime.js</a></td><td>Memory, heap, <code>printf</code>, <code>scanf</code> and the C library.</td></tr>
+<tr><td><a href="src/5-api.js">src/5-api.js</a></td><td><code>CC.compile</code> and <code>CC.run</code>, the two functions the page calls.</td></tr>
+</table>
+<p>After changing a file in <code>src/</code>, run <code>sh build.sh</code> to rebuild <code>cc.js</code>.</p>
+<h3>Using the compiler from your own script</h3>
+<pre><code>const comp = CC.compile(sourceText);                 // throws {line, message} on a compile error
+const r = CC.run(comp, {stdin: "5\n", eof: true});   // r.chunks = [{stream: 1|2|3, text}], r.code, r.error
+console.log(r.chunks.map(c =&gt; c.text).join(""));</code></pre>
+
+<h2 id="tests">Tests</h2>
+<p>The <code>tests/</code> folder holds 15 C programs. <code>node tests/run_tests.js</code> compiles each with this compiler and with <code>gcc</code> and checks that the output and exit code match. The file <code>tests/t08_scanf_input.in</code> is sample input for one of them, and nothing else uses it. Run the tests after changing anything in <code>src/</code>. They need Node and <code>gcc</code>.</p>
+</main>
+<footer class="bottom"><span><a href="index.html">Compiler</a> · <a href="style.css">style.css</a> · <a href="cc.js">cc.js</a> · <a href="app.js">app.js</a></span></footer>
+</body></html>
