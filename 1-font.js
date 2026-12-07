@@ -1,392 +1,266 @@
-// Use the following to include this JavaScript file 
-// <script src="script1.js"></script>
+class CError extends Error {
+  constructor(msg, line){ super(msg); this.line = line || 0; this.isCError = true; }
+}
+const alignUp = (n, a) => Math.ceil(n / a) * a;
+const mkInt = (size, signed, extra) => Object.assign({k:'int', size, signed}, extra);
+const T = {
+  void:{k:'void'},
+  char: mkInt(1,true), uchar: mkInt(1,false), short: mkInt(2,true), ushort: mkInt(2,false),
+  int: mkInt(4,true), uint: mkInt(4,false), long: mkInt(8,true), ulong: mkInt(8,false),
+  bool: mkInt(1,false,{bool:true}),
+  float:{k:'float',size:4}, double:{k:'float',size:8},
+};
+const ptr = to => ({k:'ptr', to});
+const arr = (of, n, vla) => ({k:'arr', of, n, vla});
+const fnT = (ret, params, variadic, pnames) => ({k:'func', ret, params, variadic, pnames: pnames||[]});
+const isInt = t => t.k === 'int';
+const isFlt = t => t.k === 'float';
+const isPtr = t => t.k === 'ptr';
+const isArith = t => t.k === 'int' || t.k === 'float';
+const isScalar = t => t.k === 'int' || t.k === 'float' || t.k === 'ptr';
+const isAgg = t => t.k === 'arr' || t.k === 'struct';
 
-const KW_TYPE = new Set(['void','char','short','int','long','float','double','signed','unsigned','_Bool','struct','union','enum','const','volatile','static','extern','typedef','register','auto','inline','restrict','_Noreturn']);
-const KW_ALL = new Set([...KW_TYPE,'if','else','while','for','do','switch','case','default','break','continue','return','sizeof','goto']);
-const ASSIGN_OPS = new Set(['=','+=','-=','*=','/=','%=','&=','|=','^=','<<=','>>=']);
-const BINPREC = {'||':1,'&&':2,'|':3,'^':4,'&':5,'==':6,'!=':6,'<':7,'>':7,'<=':7,'>=':7,'<<':8,'>>':8,'+':9,'-':9,'*':10,'/':10,'%':10};
-
-function constEval(n, ctx){
-  const bad = () => { const e = new CError('expression is not a constant', n.line); e.notConst = true; throw e; };
-  const B = BigInt;
-  switch(n.e){
-    case 'num': return typeof n.nv === 'bigint' ? Number(n.nv) : n.nv;
-    case 'id': if(ctx.enums.has(n.name)) return ctx.enums.get(n.name); bad();
-    case 'sizeof': if(n.type) return sizeOf(n.type); bad();
-    case 'cast': { const v = constEval(n.x, ctx); return n.type.k === 'float' ? v : Math.trunc(v); }
-    case 'un': { const v = constEval(n.x, ctx);
-      switch(n.op){ case '-': return -v; case '+': return v; case '~': return Number(~B(Math.trunc(v))); case '!': return v ? 0 : 1; } bad(); }
-    case 'bin': {
-      const a = constEval(n.l, ctx);
-      if(n.op === '&&') return a && constEval(n.r, ctx) ? 1 : 0;
-      if(n.op === '||') return a || constEval(n.r, ctx) ? 1 : 0;
-      const b = constEval(n.r, ctx);
-      switch(n.op){
-        case '+': return a + b; case '-': return a - b; case '*': return a * b;
-        case '/': if(b === 0) throw new CError('division by zero in constant expression', n.line); return Math.trunc(a / b);
-        case '%': if(b === 0) throw new CError('division by zero in constant expression', n.line); return a % b;
-        case '<<': return Number(B(a) << B(b)); case '>>': return Number(B(a) >> B(b));
-        case '&': return Number(B(a) & B(b)); case '|': return Number(B(a) | B(b)); case '^': return Number(B(a) ^ B(b));
-        case '<': return a < b ? 1 : 0; case '>': return a > b ? 1 : 0; case '<=': return a <= b ? 1 : 0; case '>=': return a >= b ? 1 : 0;
-        case '==': return a === b ? 1 : 0; case '!=': return a !== b ? 1 : 0;
-      } bad(); }
-    case 'cond': return constEval(n.c, ctx) ? constEval(n.a, ctx) : constEval(n.b, ctx);
-    case 'comma': return constEval(n.r, ctx);
+function sizeOf(t){
+  switch(t.k){
+    case 'int': case 'float': return t.size;
+    case 'ptr': return 8;
+    case 'arr': if(t.n == null) throw new CError('array has unknown size'); return t.n * sizeOf(t.of);
+    case 'struct': if(!t.def.complete) throw new CError(`invalid use of incomplete type 'struct ${t.def.tag||''}'`); return t.def.size;
+    default: return 1;
   }
-  bad();
+}
+function alignOf(t){
+  switch(t.k){
+    case 'int': case 'float': return t.size;
+    case 'ptr': return 8;
+    case 'arr': return alignOf(t.of);
+    case 'struct': return t.def.align;
+    default: return 1;
+  }
+}
+function tn(t){
+  switch(t.k){
+    case 'void': return 'void';
+    case 'int': return t.bool ? '_Bool' : (t.signed ? '' : 'unsigned ') + (t.size===1?'char':t.size===2?'short':t.size===4?'int':'long');
+    case 'float': return t.size===4 ? 'float' : 'double';
+    case 'ptr': return tn(t.to) + ' *';
+    case 'arr': return tn(t.of) + '[' + (t.n == null ? '' : t.n) + ']';
+    case 'struct': return (t.def.union?'union ':'struct ') + (t.def.tag || '<anonymous>');
+    case 'func': return tn(t.ret) + ' (...)';
+  }
+}
+function layoutStruct(def){
+  let off = 0, align = 1;
+  for(const f of def.fields){
+    const sz = sizeOf(f.type), al = alignOf(f.type);
+    if(def.union){ f.off = 0; off = Math.max(off, sz); }
+    else { off = alignUp(off, al); f.off = off; off += sz; }
+    align = Math.max(align, al);
+  }
+  def.size = alignUp(off || 1, align); def.align = align; def.complete = true;
 }
 
-class Parser {
-  constructor(toks, ctx){ this.toks = toks; this.p = 0; this.ctx = ctx; }
-  get tok(){ return this.toks[this.p]; }
-  peek(n = 1){ return this.toks[Math.min(this.p + n, this.toks.length - 1)]; }
-  next(){ const t = this.toks[this.p]; if(t.t !== 'eof') this.p++; return t; }
-  isOp(v){ const t = this.tok; return t.t === 'op' && t.v === v; }
-  isKw(v){ const t = this.tok; return t.t === 'id' && t.v === v; }
-  accept(v){ if(this.isOp(v)){ this.p++; return true; } return false; }
-  err(msg, line){ throw new CError(msg, line || this.tok.line); }
-  expect(v){
-    if(this.accept(v)) return;
-    const near = this.tok.t === 'eof' ? 'end of input' : `'${this.tok.raw}'`;
-    const line = (v === ';' || v === ')' || v === '}') && this.p > 0 ? this.toks[this.p-1].line : this.tok.line;
-    this.err(`expected '${v}' before ${near}`, line);
-  }
-  isTypeStart(t){ return t.t === 'id' && (KW_TYPE.has(t.v) || this.ctx.typedefs.has(t.v)); }
-  constInt(node){ return constEval(node, this.ctx); }
+const utf8bytes = s => Array.from(new TextEncoder().encode(s));
 
-  parseUnit(){
-    const items = [];
-    while(this.tok.t !== 'eof'){
-      if(this.accept(';')) continue;
-      const line = this.tok.line;
-      const specs = this.declSpecs();
-      if(this.accept(';')) continue;
-      let first = true, wasFunc = false;
-      for(;;){
-        const d = this.declarator(specs.type);
-        if(!d.name) this.err('expected identifier or \'(\'');
-        if(specs.typedef){ this.ctx.typedefs.set(d.name, d.type); }
-        else if(d.type.k === 'func'){
-          if(first && this.isOp('{')){
-            const body = this.compound();
-            items.push({kind:'func', name:d.name, type:d.type, body, storage:specs.storage, line}); wasFunc = true; break;
-          }
-          items.push({kind:'proto', name:d.name, type:d.type, line});
-        } else {
-          const init = this.accept('=') ? this.initializer() : null;
-          items.push({kind:'var', name:d.name, type:d.type, init, storage:specs.storage, line});
+function stripComments(src){
+  let out = '', i = 0; const n = src.length;
+  while(i < n){
+    const c = src[i], d = src[i+1];
+    if(c === '/' && d === '/'){ while(i < n && src[i] !== '\n') i++; }
+    else if(c === '/' && d === '*'){
+      i += 2; let nl = '';
+      while(i < n && !(src[i] === '*' && src[i+1] === '/')){ if(src[i] === '\n') nl += '\n'; i++; }
+      i += 2; out += ' ' + nl;
+    }
+    else if(c === '"' || c === "'"){
+      out += c; i++;
+      while(i < n && src[i] !== c && src[i] !== '\n'){ if(src[i] === '\\' && i+1 < n){ out += src[i++]; } out += src[i++]; }
+      if(i < n && src[i] === c){ out += c; i++; }
+    }
+    else { out += c; i++; }
+  }
+  return out;
+}
+
+const ESC = {n:10,t:9,r:13,'0':0,a:7,b:8,f:12,v:11,'\\':92,"'":39,'"':34,'?':63};
+function readEscape(src, j){
+  const ch = src[j];
+  if(ch === 'x'){ let h = ''; j++; while(/[0-9a-fA-F]/.test(src[j]||'') && h.length < 2) h += src[j++]; return {v: parseInt(h||'0',16), next: j}; }
+  if(/[0-7]/.test(ch)){ let o = ''; while(/[0-7]/.test(src[j]||'') && o.length < 3) o += src[j++]; return {v: parseInt(o,8) & 255, next: j}; }
+  if(ch in ESC) return {v: ESC[ch], next: j+1};
+  return {v: ch.charCodeAt(0), next: j+1};
+}
+
+const PUNCT3 = ['<<=','>>=','...'];
+const PUNCT2 = ['->','++','--','<<','>>','<=','>=','==','!=','&&','||','+=','-=','*=','/=','%=','&=','|=','^=','##'];
+function lex(src, startLine){
+  const toks = []; let i = 0, line = startLine || 1; const n = src.length;
+  while(i < n){
+    const c = src[i];
+    if(c === '\n'){ line++; i++; continue; }
+    if(c === ' ' || c === '\t' || c === '\r' || c === '\f' || c === '\v'){ i++; continue; }
+    if(/[A-Za-z_]/.test(c)){
+      let j = i+1; while(j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+      toks.push({t:'id', v:src.slice(i,j), raw:src.slice(i,j), line}); i = j; continue;
+    }
+    if(/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i+1]||''))){
+      const m = /^(0[xX][0-9a-fA-F]+|0[bB][01]+|(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?)([uUlLfF]*)/.exec(src.slice(i, i+80));
+      if(!m) throw new CError('invalid number', line);
+      if(/[A-Za-z0-9_]/.test(src[i+m[0].length]||'')) throw new CError(`invalid suffix on numeric constant '${src.slice(i, i+m[0].length+1)}'`, line);
+      const text = m[1], suf = m[2].toLowerCase();
+      const isHex = /^0[xXbB]/.test(text);
+      let tok;
+      if(!isHex && /[.eE]/.test(text)){
+        let v = parseFloat(text); let ct = suf.includes('f') ? T.float : T.double;
+        if(ct === T.float) v = Math.fround(v);
+        tok = {t:'num', ct, nv:v};
+      } else {
+        let v;
+        if(isHex) v = BigInt(text);
+        else if(text.length > 1 && text[0] === '0') v = BigInt('0o' + text.slice(1));
+        else v = BigInt(text);
+        const u = suf.includes('u'), l = suf.includes('l');
+        let ct;
+        if(l) ct = u ? T.ulong : T.long;
+        else if(u) ct = v <= 0xFFFFFFFFn ? T.uint : T.ulong;
+        else if(v <= 0x7FFFFFFFn) ct = T.int;
+        else if(isHex && v <= 0xFFFFFFFFn) ct = T.uint;
+        else ct = v > 0x7FFFFFFFFFFFFFFFn ? T.ulong : T.long;
+        tok = {t:'num', ct, nv: ct.size === 8 ? v : Number(v)};
+      }
+      tok.raw = src.slice(i, i+m[0].length); tok.line = line; toks.push(tok); i += m[0].length; continue;
+    }
+    if(c === '"'){
+      let j = i+1; const bytes = [];
+      while(j < n && src[j] !== '"'){
+        if(src[j] === '\n') throw new CError('missing terminating " character', line);
+        if(src[j] === '\\'){ const r = readEscape(src, j+1); bytes.push(r.v); j = r.next; }
+        else { const s = String.fromCodePoint(src.codePointAt(j)); for(const b of utf8bytes(s)) bytes.push(b); j += s.length; }
+      }
+      if(j >= n) throw new CError('missing terminating " character', line);
+      toks.push({t:'str', bytes, raw:src.slice(i,j+1), line}); i = j+1; continue;
+    }
+    if(c === "'"){
+      let j = i+1, v;
+      if(src[j] === '\\'){ const r = readEscape(src, j+1); v = r.v; j = r.next; }
+      else { const s = String.fromCodePoint(src.codePointAt(j)); v = utf8bytes(s)[0]; j += s.length; }
+      while(j < n && src[j] !== "'" && src[j] !== '\n') j++;
+      if(src[j] !== "'") throw new CError('missing terminating \' character', line);
+      if(v > 127) v -= 256;
+      toks.push({t:'num', ct:T.int, nv:v, raw:src.slice(i,j+1), line}); i = j+1; continue;
+    }
+    let op = null;
+    const s3 = src.substr(i,3), s2 = src.substr(i,2);
+    if(PUNCT3.includes(s3)) op = s3; else if(PUNCT2.includes(s2)) op = s2;
+    else if('+-*/%&|^~!<>=?:;,.(){}[]#'.includes(c)) op = c;
+    if(!op) throw new CError(`stray '${c}' in program`, line);
+    toks.push({t:'op', v:op, raw:op, line}); i += op.length;
+  }
+  toks.push({t:'eof', v:'', raw:'', line});
+  return toks;
+}
+
+function expandTokens(list, macros, hide){
+  const out = [];
+  for(let i = 0; i < list.length; i++){
+    const t = list[i];
+    if(t.t !== 'id'){ out.push(t); continue; }
+    if(t.v === '__LINE__'){ out.push({t:'num', ct:T.int, nv:t.line, raw:String(t.line), line:t.line}); continue; }
+    if(t.v === '__FILE__'){ out.push({t:'str', bytes:utf8bytes('main.c'), raw:'"main.c"', line:t.line}); continue; }
+    const m = macros.get(t.v);
+    if(!m || hide.has(t.v)){ out.push(t); continue; }
+    const hide2 = new Set(hide); hide2.add(t.v);
+    if(!m.params){
+      out.push(...expandTokens(m.body.map(x => ({...x, line:t.line})), macros, hide2));
+      continue;
+    }
+    const nx = list[i+1];
+    if(!(nx && nx.t === 'op' && nx.v === '(')){ out.push(t); continue; }
+    let depth = 0, j, args = [[]];
+    for(j = i+2; j < list.length; j++){
+      const x = list[j];
+      if(x.t === 'op' && x.v === '('){ depth++; args[args.length-1].push(x); }
+      else if(x.t === 'op' && x.v === ')'){ if(depth === 0) break; depth--; args[args.length-1].push(x); }
+      else if(x.t === 'op' && x.v === ',' && depth === 0) args.push([]);
+      else if(x.t === 'eof') { j = list.length; break; }
+      else args[args.length-1].push(x);
+    }
+    if(j >= list.length) throw new CError(`unterminated argument list invoking macro '${t.v}'`, t.line);
+    if(m.params.length === 0 && args.length === 1 && args[0].length === 0) args = [];
+    if(args.length !== m.params.length) throw new CError(`macro '${t.v}' requires ${m.params.length} arguments, but ${args.length} given`, t.line);
+    const res = [], b = m.body;
+    for(let k = 0; k < b.length; k++){
+      const bt = b[k];
+      const pidx = bt.t === 'id' ? m.params.indexOf(bt.v) : -1;
+      if(bt.t === 'op' && bt.v === '#' && b[k+1] && b[k+1].t === 'id' && m.params.includes(b[k+1].v)){
+        const a = args[m.params.indexOf(b[k+1].v)];
+        const text = a.map(x => x.raw).join(' ');
+        res.push({t:'str', bytes:utf8bytes(text), raw:JSON.stringify(text), line:t.line}); k++; continue;
+      }
+      if(bt.t === 'op' && bt.v === '##' && b[k+1]){
+        const right = b[++k]; const ri = right.t === 'id' ? m.params.indexOf(right.v) : -1;
+        const rtoks = ri >= 0 ? args[ri] : [right];
+        const left = res.pop();
+        const joined = (left ? left.raw : '') + (rtoks[0] ? rtoks[0].raw : '');
+        res.push(...lex(joined, t.line).slice(0,-1)); res.push(...rtoks.slice(1)); continue;
+      }
+      if(pidx >= 0){ res.push(...expandTokens(args[pidx], macros, hide)); continue; }
+      res.push({...bt, line:t.line});
+    }
+    out.push(...expandTokens(res, macros, hide2));
+    i = j;
+  }
+  return out;
+}
+
+function evalPP(expr, macros, line){
+  expr = expr.replace(/defined\s*\(\s*(\w+)\s*\)|defined\s+(\w+)/g, (_, a, b) => macros.has(a||b) ? '1' : '0');
+  const toks = expandTokens(lex(expr, line), macros, new Set()).filter(t => t.t !== 'eof');
+  const s = toks.map(t => t.t === 'id' ? '0' : t.t === 'num' ? t.raw.replace(/[uUlL]+$/, '') : t.raw).join(' ');
+  if(!/^[\d\s+\-*\/%<>=!&|()^~?:xXa-fA-F]*$/.test(s)) throw new CError('invalid preprocessor expression', line);
+  try { return !!Function('"use strict";return (' + (s || '0') + ')')(); }
+  catch(e){ throw new CError('invalid preprocessor expression', line); }
+}
+
+function preprocess(src, macros){
+  src = stripComments(src);
+  const lines = src.split('\n'), out = [], stack = [];
+  let active = true;
+  for(let li = 0; li < lines.length; li++){
+    let line = lines[li], extra = 0; const lno = li + 1;
+    while(line.endsWith('\\') && li + 1 < lines.length){ line = line.slice(0,-1) + ' ' + lines[++li]; extra++; }
+    const m = /^\s*#\s*(\w*)\s*(.*)$/.exec(line);
+    if(!m){ out.push(active ? line : ''); }
+    else {
+      const d = m[1], rest = m[2].trim();
+      if(d === 'if' || d === 'ifdef' || d === 'ifndef'){
+        let v = false;
+        if(active){
+          if(d === 'ifdef') v = macros.has(rest); else if(d === 'ifndef') v = !macros.has(rest); else v = evalPP(rest, macros, lno);
         }
-        first = false;
-        if(this.accept(',')) continue;
-        this.expect(';'); break;
+        stack.push({parent: active, taken: v}); active = active && v;
+      } else if(d === 'elif'){
+        const s = stack[stack.length-1]; if(!s) throw new CError('#elif without #if', lno);
+        if(s.parent && !s.taken){ const v = evalPP(rest, macros, lno); s.taken = v; active = v; } else active = false;
+      } else if(d === 'else'){
+        const s = stack[stack.length-1]; if(!s) throw new CError('#else without #if', lno);
+        active = s.parent && !s.taken; s.taken = true;
+      } else if(d === 'endif'){
+        if(!stack.length) throw new CError('#endif without #if', lno);
+        active = stack.pop().parent;
+      } else if(active){
+        if(d === 'define'){
+          const dm = /^([A-Za-z_]\w*)(?:\(([^)]*)\))?\s*(.*)$/.exec(rest);
+          if(!dm) throw new CError('macro names must be identifiers', lno);
+          const params = dm[2] !== undefined ? dm[2].split(',').map(s => s.trim()).filter(Boolean) : null;
+          macros.set(dm[1], {params, body: lex(dm[3], lno).slice(0,-1)});
+        } else if(d === 'undef') macros.delete(rest);
+        else if(d === 'error') throw new CError('#error ' + rest, lno);
       }
+      out.push('');
     }
-    return items;
+    for(let k = 0; k < extra; k++) out.push('');
   }
-
-  declSpecs(){
-    let storage = null, typedef = false, sign = null, shorts = 0, longs = 0, word = null, named = null, any = false;
-    loop: for(;;){
-      const t = this.tok; if(t.t !== 'id') break;
-      switch(t.v){
-        case 'typedef': typedef = true; break;
-        case 'static': storage = 'static'; break;
-        case 'extern': storage = 'extern'; break;
-        case 'auto': case 'register': case 'inline': case 'const': case 'volatile': case 'restrict': case '_Noreturn': break;
-        case 'signed': sign = 's'; any = true; break;
-        case 'unsigned': sign = 'u'; any = true; break;
-        case 'short': shorts++; any = true; break;
-        case 'long': longs++; any = true; break;
-        case 'int': case 'char': case 'float': case 'double': case 'void': case '_Bool': word = t.v; any = true; break;
-        case 'struct': case 'union': named = this.structSpec(); any = true; continue loop;
-        case 'enum': named = this.enumSpec(); any = true; continue loop;
-        default:
-          if(!any && !named && this.ctx.typedefs.has(t.v)){ named = this.ctx.typedefs.get(t.v); any = true; break; }
-          break loop;
-      }
-      this.p++;
-    }
-    let type;
-    if(named) type = named;
-    else if(!any) this.err(`expected declaration specifiers before '${this.tok.raw || 'end of input'}'`);
-    else if(word === 'void') type = T.void;
-    else if(word === 'float') type = T.float;
-    else if(word === 'double') type = T.double;
-    else if(word === '_Bool') type = T.bool;
-    else if(word === 'char') type = sign === 'u' ? T.uchar : T.char;
-    else if(shorts) type = sign === 'u' ? T.ushort : T.short;
-    else if(longs) type = sign === 'u' ? T.ulong : T.long;
-    else type = sign === 'u' ? T.uint : T.int;
-    return {type, storage, typedef};
-  }
-
-  structSpec(){
-    const kw = this.next().v, union = kw === 'union'; let tag = null;
-    if(this.tok.t === 'id' && !KW_ALL.has(this.tok.v)) tag = this.next().v;
-    let def;
-    if(tag){
-      const key = kw + ' ' + tag; def = this.ctx.structs.get(key);
-      if(!def){ def = {tag, union, fields:[], complete:false}; this.ctx.structs.set(key, def); }
-    } else def = {tag:null, union, fields:[], complete:false};
-    if(this.accept('{')){
-      if(def.complete) this.err(`redefinition of '${kw} ${tag}'`);
-      while(!this.isOp('}')){
-        if(this.tok.t === 'eof') this.err('expected \'}\' at end of input');
-        const specs = this.declSpecs();
-        if(this.accept(';')){ if(specs.type.k === 'struct') def.fields.push({name:null, type:specs.type, anon:true}); continue; }
-        do {
-          const d = this.declarator(specs.type);
-          if(this.isOp(':')) this.err('bit-fields are not supported');
-          def.fields.push({name:d.name, type:d.type});
-        } while(this.accept(','));
-        this.expect(';');
-      }
-      this.expect('}');
-      layoutStruct(def);
-    }
-    return {k:'struct', def};
-  }
-
-  enumSpec(){
-    this.p++;
-    if(this.tok.t === 'id' && !KW_ALL.has(this.tok.v)) this.p++;
-    if(this.accept('{')){
-      let v = 0;
-      while(!this.isOp('}')){
-        const nt = this.next(); if(nt.t !== 'id') this.err('expected identifier in enum', nt.line);
-        if(this.accept('=')) v = this.constInt(this.condExpr());
-        this.ctx.enums.set(nt.v, v++);
-        if(!this.accept(',')) break;
-      }
-      this.expect('}');
-    }
-    return T.int;
-  }
-
-  isGrouped(){
-    if(!this.isOp('(')) return false;
-    const n = this.peek();
-    if(n.t === 'op') return n.v === '*' || n.v === '(' || n.v === '[';
-    return n.t === 'id' && !this.isTypeStart(n);
-  }
-
-  declarator(base){
-    while(this.isOp('*')){
-      this.p++;
-      while(this.isKw('const') || this.isKw('volatile') || this.isKw('restrict')) this.p++;
-      base = ptr(base);
-    }
-    if(this.isGrouped()){
-      this.p++; const start = this.p; let depth = 1;
-      while(depth > 0){
-        const t = this.next(); if(t.t === 'eof') this.err('unbalanced parentheses in declarator');
-        if(t.t === 'op'){ if(t.v === '(') depth++; else if(t.v === ')') depth--; }
-      }
-      const t2 = this.declSuffix(base); const endP = this.p;
-      this.p = start; const inner = this.declarator(t2); this.expect(')');
-      this.p = endP; return inner;
-    }
-    let name = null;
-    if(this.tok.t === 'id' && !KW_ALL.has(this.tok.v)) name = this.next().v;
-    return {name, type: this.declSuffix(base)};
-  }
-
-  declSuffix(base){
-    if(this.isOp('[')){
-      const dims = [];
-      while(this.accept('[')){
-        if(this.isOp(']')) dims.push({n:null});
-        else {
-          const e = this.assignExpr();
-          try { dims.push({n: this.constInt(e)}); }
-          catch(er){ if(er.notConst) dims.push({n:null, vla:e}); else throw er; }
-        }
-        this.expect(']');
-      }
-      let t = base;
-      for(let i = dims.length - 1; i >= 0; i--){
-        if(dims[i].vla && i > 0) this.err('only the first array dimension may be variable-length');
-        t = arr(t, dims[i].n, dims[i].vla);
-      }
-      return t;
-    }
-    if(this.isOp('(')){
-      this.p++;
-      const ptypes = [], pnames = []; let variadic = false, unspec = false;
-      if(this.accept(')')) unspec = true;
-      else if(this.isKw('void') && this.peek().t === 'op' && this.peek().v === ')'){ this.p += 2; }
-      else {
-        for(;;){
-          if(this.accept('...')){ variadic = true; break; }
-          const specs = this.declSpecs(); const d = this.declarator(specs.type);
-          let t = d.type; if(t.k === 'arr') t = ptr(t.of); if(t.k === 'func') t = ptr(t);
-          ptypes.push(t); pnames.push(d.name);
-          if(!this.accept(',')) break;
-        }
-        this.expect(')');
-      }
-      const f = fnT(base, ptypes, variadic, pnames); f.unspec = unspec; return f;
-    }
-    return base;
-  }
-
-  typeName(){ const s = this.declSpecs(); return this.declarator(s.type).type; }
-
-  initializer(){
-    if(!this.isOp('{')) return this.assignExpr();
-    const line = this.next().line, items = [];
-    while(!this.isOp('}')){
-      let desig = null;
-      if(this.isOp('.') && this.peek().t === 'id'){ this.p++; desig = {field: this.next().v}; this.expect('='); }
-      else if(this.isOp('[')){ this.p++; desig = {index: this.constInt(this.condExpr())}; this.expect(']'); this.expect('='); }
-      items.push({desig, value: this.initializer()});
-      if(!this.accept(',')) break;
-    }
-    this.expect('}');
-    return {e:'initlist', items, line};
-  }
-
-  // ---- statements ----
-  compound(){
-    const line = this.tok.line; this.expect('{');
-    const items = [];
-    while(!this.isOp('}')){
-      if(this.tok.t === 'eof') this.err('expected \'}\' at end of input');
-      items.push(this.statement());
-    }
-    this.p++;
-    return {s:'block', items, line};
-  }
-  isDeclStart(){ return this.isTypeStart(this.tok) && !(this.peek().t === 'op' && this.peek().v === ':'); }
-  declaration(){
-    const line = this.tok.line, specs = this.declSpecs(), items = [];
-    if(!this.accept(';')){
-      for(;;){
-        const d = this.declarator(specs.type);
-        if(!d.name) this.err('expected identifier');
-        if(specs.typedef) this.ctx.typedefs.set(d.name, d.type);
-        else {
-          const init = this.accept('=') ? this.initializer() : null;
-          items.push({name:d.name, type:d.type, init, storage:specs.storage, line});
-        }
-        if(this.accept(',')) continue;
-        this.expect(';'); break;
-      }
-    }
-    return {s:'decl', items, line};
-  }
-  statement(){
-    const t = this.tok, line = t.line;
-    if(t.t === 'op'){
-      if(t.v === '{') return this.compound();
-      if(t.v === ';'){ this.p++; return {s:'empty', line}; }
-    }
-    if(t.t === 'id'){
-      switch(t.v){
-        case 'if': { this.p++; this.expect('('); const c = this.expr(); this.expect(')'); const a = this.statement(); let b = null; if(this.isKw('else')){ this.p++; b = this.statement(); } return {s:'if', c, a, b, line}; }
-        case 'while': { this.p++; this.expect('('); const c = this.expr(); this.expect(')'); return {s:'while', c, body:this.statement(), line}; }
-        case 'do': { this.p++; const body = this.statement(); if(!this.isKw('while')) this.err("expected 'while' before '" + this.tok.raw + "'"); this.p++; this.expect('('); const c = this.expr(); this.expect(')'); this.expect(';'); return {s:'do', c, body, line}; }
-        case 'for': {
-          this.p++; this.expect('('); let init = null;
-          if(this.accept(';')) init = null;
-          else if(this.isDeclStart()) init = this.declaration();
-          else { init = {s:'expr', x:this.expr(), line}; this.expect(';'); }
-          const c = this.isOp(';') ? null : this.expr(); this.expect(';');
-          const step = this.isOp(')') ? null : this.expr(); this.expect(')');
-          return {s:'for', init, c, step, body:this.statement(), line};
-        }
-        case 'switch': { this.p++; this.expect('('); const x = this.expr(); this.expect(')'); return {s:'switch', x, body:this.statement(), line}; }
-        case 'case': { this.p++; const v = this.condExpr(); this.expect(':'); return {s:'case', v, line}; }
-        case 'default': { this.p++; this.expect(':'); return {s:'default', line}; }
-        case 'break': this.p++; this.expect(';'); return {s:'break', line};
-        case 'continue': this.p++; this.expect(';'); return {s:'continue', line};
-        case 'return': { this.p++; const x = this.isOp(';') ? null : this.expr(); this.expect(';'); return {s:'return', x, line}; }
-        case 'goto': this.err('goto is not supported by this compiler');
-      }
-      if(this.peek().t === 'op' && this.peek().v === ':' && !KW_ALL.has(t.v)) this.err('labels and goto are not supported by this compiler');
-      if(this.isDeclStart()) return this.declaration();
-    }
-    const x = this.expr(); this.expect(';');
-    return {s:'expr', x, line};
-  }
-
-  // ---- expressions ----
-  expr(){
-    let l = this.assignExpr();
-    while(this.isOp(',')){ const line = this.next().line; l = {e:'comma', l, r:this.assignExpr(), line}; }
-    return l;
-  }
-  assignExpr(){
-    const l = this.condExpr(), t = this.tok;
-    if(t.t === 'op' && ASSIGN_OPS.has(t.v)){ this.p++; return {e:'assign', op:t.v, l, r:this.assignExpr(), line:t.line}; }
-    return l;
-  }
-  condExpr(){
-    const c = this.binExpr(1);
-    if(this.isOp('?')){ const line = this.next().line; const a = this.expr(); this.expect(':'); const b = this.condExpr(); return {e:'cond', c, a, b, line}; }
-    return c;
-  }
-  binExpr(min){
-    let l = this.unary();
-    for(;;){
-      const t = this.tok; if(t.t !== 'op') break;
-      const pr = BINPREC[t.v]; if(!pr || pr < min) break;
-      this.p++; l = {e:'bin', op:t.v, l, r:this.binExpr(pr + 1), line:t.line};
-    }
-    return l;
-  }
-  unary(){
-    const t = this.tok, line = t.line;
-    if(t.t === 'op'){
-      switch(t.v){
-        case '+': case '-': case '!': case '~': case '*': case '&':
-          this.p++; return {e:'un', op:t.v, x:this.unary(), line};
-        case '++': case '--': this.p++; return {e:'incdec', op:t.v, prefix:true, x:this.unary(), line};
-        case '(':
-          if(this.isTypeStart(this.peek())){
-            this.p++; const type = this.typeName(); this.expect(')');
-            if(this.isOp('{')) return {e:'complit', type, init:this.initializer(), line};
-            return {e:'cast', type, x:this.unary(), line};
-          }
-      }
-    }
-    if(t.t === 'id' && t.v === 'sizeof'){
-      this.p++;
-      if(this.isOp('(') && this.isTypeStart(this.peek())){ this.p++; const type = this.typeName(); this.expect(')'); return {e:'sizeof', type, line}; }
-      return {e:'sizeof', x:this.unary(), line};
-    }
-    return this.postfix();
-  }
-  postfix(){
-    let x = this.primary();
-    for(;;){
-      const t = this.tok;
-      if(t.t !== 'op') break;
-      if(t.v === '['){ this.p++; const i = this.expr(); this.expect(']'); x = {e:'index', a:x, i, line:t.line}; }
-      else if(t.v === '('){
-        this.p++; const args = [];
-        if(!this.isOp(')')){ do args.push(this.assignExpr()); while(this.accept(',')); }
-        this.expect(')'); x = {e:'call', f:x, args, line:t.line};
-      }
-      else if(t.v === '.' || t.v === '->'){
-        this.p++; const nm = this.next(); if(nm.t !== 'id') this.err('expected member name', nm.line);
-        x = {e:'member', x, name:nm.v, arrow:t.v === '->', line:t.line};
-      }
-      else if(t.v === '++' || t.v === '--'){ this.p++; x = {e:'incdec', op:t.v, prefix:false, x, line:t.line}; }
-      else break;
-    }
-    return x;
-  }
-  primary(){
-    const t = this.tok, line = t.line;
-    if(t.t === 'num'){ this.p++; return {e:'num', ct:t.ct, nv:t.nv, line}; }
-    if(t.t === 'str'){
-      let bytes = [];
-      while(this.tok.t === 'str') bytes = bytes.concat(this.next().bytes);
-      return {e:'str', bytes, line};
-    }
-    if(t.t === 'id' && !KW_ALL.has(t.v)){ this.p++; return {e:'id', name:t.v, line}; }
-    if(t.t === 'op' && t.v === '('){ this.p++; const x = this.expr(); this.expect(')'); return x; }
-    this.err(`expected expression before ${t.t === 'eof' ? 'end of input' : "'" + t.raw + "'"}`);
-  }
-    }
+  if(stack.length) throw new CError('unterminated #if', lines.length);
+  return out.join('\n');
+}
