@@ -26,6 +26,17 @@ function stripParens(s){
     s = s.slice(1, -1);
   }
 }
+function hasTopComma(s){
+  let depth = 0, q = null;
+  for(let i = 0; i < s.length; i++){
+    const c = s[i];
+    if(q){ if(c === '\\') i++; else if(c === q) q = null; continue; }
+    if(c === '"' || c === "'") q = c; else if(c === '(' || c === '[' || c === '{') depth++; else if(c === ')' || c === ']' || c === '}') depth--; else if(c === ',' && depth === 0) return true;
+  }
+  return false;
+}
+// like stripParens, but keeps the parentheses when the result would contain a top-level comma (unsafe after "let x = ")
+const stripInit = s => { const t = stripParens(s); return hasTopComma(t) ? s : t; };
 const numStr = v => Number.isNaN(v) ? 'NaN' : v === Infinity ? 'Infinity' : v === -Infinity ? '(-Infinity)' : (v < 0 || Object.is(v,-0)) ? `(${v})` : String(v);
 
 function walkAddr(n, set){
@@ -36,8 +47,8 @@ function walkAddr(n, set){
 }
 
 class Gen {
-  constructor(ctx, libNames){
-    this.ctx = ctx; this.libNames = libNames;
+  constructor(ctx, libNames, opts){
+    this.ctx = ctx; this.libNames = libNames; this.ticks = !(opts && opts.ticks === false);
     this.globals = new Map(); this.dataTop = 1024;
     this.strings = new Map(); this.header = []; this.dataInit = []; this.initLines = [];
     this.fnTable = [null]; this.fnIds = new Map(); this.funcs = []; this.gtemps = [];
@@ -572,7 +583,7 @@ class Gen {
       this.declare(name, {kind:'var', js:jn, type});
       if(init){ const v = this.rv(this.expr(init.e === 'initlist' ? (init.items[0] ? init.items[0].value : {e:'num', ct:T.int, nv:0}) : init)); code = this.conv(v.c, v.t, type); }
       else code = type.k === 'int' && type.size === 8 ? '0n' : '0';
-      return `${pad}let ${jn} = ${stripParens(code)};`;
+      return `${pad}let ${jn} = ${stripInit(code)};`;
     }
     const addr = this.allocTemp(type);
     this.declare(name, {kind:'mem', addr, type});
@@ -610,7 +621,7 @@ class Gen {
     const items = n.s === 'block' ? n.items : [n];
     this.pushScope();
     const lines = [];
-    if(loop) lines.push('  '.repeat(ind + 1) + '$tick();');
+    if(loop && this.ticks) lines.push('  '.repeat(ind + 1) + '$tick();');
     for(const it of items){ const l = this.stmt(it, ind + 1); if(l) lines.push(l); }
     this.popScope();
     if(!lines.length) return '{}';
@@ -697,7 +708,7 @@ class Gen {
     if(rt.k !== 'void') lines.push(`  return ${rt.k === 'struct' ? '$ret' : rt.k === 'int' && rt.size === 8 ? '0n' : '0'};`);
     let out = `function ${jsn(item.name)}(${params.join(', ')}) {\n`;
     if(fs.tempNames.length) out += `  let ${fs.tempNames.join(', ')};\n`;
-    if(fs.callsUser) out += '  $tick();\n';
+    if(fs.callsUser && this.ticks) out += '  $tick();\n';
     const bodyLines = pro.map(s => '  ' + s).concat(lines);
     if(fs.frame > 0 || fs.vla){
       out += `  const $fp = $sp;\n  $sp += ${alignUp(fs.frame, 16)};\n  if ($sp > $STACK_END) $overflow();\n  try {\n`;
