@@ -608,11 +608,11 @@ int main(void) {
 <tr><td><a href="app.js">app.js</a></td><td>Editor, syntax colors, console, input prompt, Stop button, downloads.</td></tr>
 <tr><td><a href="worker.js">worker.js</a></td><td>Runs the compiled program in the background and streams its output.</td></tr>
 <tr><td><a href="cc.js">cc.js</a></td><td>The compiler and runtime in one file, built from the files below by <a href="build.sh">build.sh</a>.</td></tr>
-<tr><td><a href="1-front.js">src/1-front.js</a></td><td>Types, lexer, preprocessor and macros.</td></tr>
-<tr><td><a href="2-parser.js">src/2-parser.js</a></td><td>Parser: declarations, statements, expressions.</td></tr>
-<tr><td><a href="3-gen.js">src/3-gen.js</a></td><td>Code generator: turns the parsed C into JavaScript.</td></tr>
-<tr><td><a href="4-runtime.js">src/4-runtime.js</a></td><td>Memory, heap, <code>printf</code>, <code>scanf</code> and the C library.</td></tr>
-<tr><td><a href="5-api.js">src/5-api.js</a></td><td><code>CC.compile</code> and <code>CC.run</code>, the two functions the page calls.</td></tr>
+<tr><td><a href="1-front.js">1-front.js</a></td><td>Types, lexer, preprocessor and macros.</td></tr>
+<tr><td><a href="2-parser.js">2-parser.js</a></td><td>Parser: declarations, statements, expressions.</td></tr>
+<tr><td><a href="3-gen.js">3-gen.js</a></td><td>Code generator: turns the parsed C into JavaScript.</td></tr>
+<tr><td><a href="4-runtime.js">4-runtime.js</a></td><td>Memory, heap, <code>printf</code>, <code>scanf</code> and the C library.</td></tr>
+<tr><td><a href="5-api.js">5-api.js</a></td><td><code>CC.compile</code> and <code>CC.run</code>, the two functions the page calls.</td></tr>
 </table>
 <p>After changing a file in <code>src/</code>, run <code>sh build.sh</code> to rebuild <code>cc.js</code>.</p>
 <h3>Using the compiler from your own script</h3>
