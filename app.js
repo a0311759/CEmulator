@@ -37,7 +37,8 @@ function highlight(src){
   }
   return html + '\n ';
 }
-function paint(){ hlc.innerHTML = highlight(code.value); syncScroll(); }
+const SAVE_KEY = 'c-code';   // sessionStorage: survives page reloads in this tab, cleared when the tab is closed
+function paint(){ hlc.innerHTML = highlight(code.value); syncScroll(); try { sessionStorage.setItem(SAVE_KEY, code.value); } catch(e){} }
 function syncScroll(){ hlc.style.transform = `translate(${-code.scrollLeft}px, ${-code.scrollTop}px)`; }
 code.addEventListener('input', paint);
 code.addEventListener('scroll', syncScroll);
@@ -53,7 +54,8 @@ code.addEventListener('keydown', e => {
 });
 for(const k in EX){ const o = document.createElement('option'); o.textContent = k; $('ex').appendChild(o); }
 $('ex').onchange = () => { code.value = EX[$('ex').value]; code.scrollTop = 0; paint(); };
-code.value = EX["Hello World"]; paint();
+let saved = null; try { saved = sessionStorage.getItem(SAVE_KEY); } catch(e){}
+code.value = saved !== null ? saved : EX["Hello World"]; paint();
 
 // ---------- run / interactive console ----------
 let sess = null, worker = null, runId = 0, workerBroken = false, pending = null, live = null;
