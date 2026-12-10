@@ -229,3 +229,28 @@ $('open').onchange = e => {
   const f = e.target.files[0]; if(!f) return;
   const rd = new FileReader(); rd.onload = () => { code.value = String(rd.result); code.scrollTop = 0; paint(); }; rd.readAsText(f); e.target.value = '';
 };
+
+
+// Remote C compiler listener
+window.addEventListener("message", function(event) {
+
+    if (event.origin !== "https://YOUR-STATIC-SITE.com") return;
+
+    const data = event.data;
+
+    if (!data || data.type !== "COMPILE") return;
+
+    // Save remote request details
+    window.remoteRequest = {
+        id: data.id,
+        origin: event.origin
+    };
+
+    // Load code into existing editor
+    code.value = data.code;
+    paint();
+
+    // Execute using existing compiler
+    run();
+
+});
