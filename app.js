@@ -231,21 +231,3 @@ $('open').onchange = e => {
 };
 
 
-window.addEventListener("message", function(event) {
-
-    // Accept requests from any origin
-    const data = event.data;
-
-    if (!data || data.type !== "COMPILE") return;
-    if (typeof data.code !== "string") return;
-
-    window.remoteRequest = {
-        id: data.id,
-        origin: event.origin
-    };
-
-    code.value = data.code;
-    paint();
-    run();
-
-});
