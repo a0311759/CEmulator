@@ -231,26 +231,21 @@ $('open').onchange = e => {
 };
 
 
-// Remote C compiler listener
 window.addEventListener("message", function(event) {
 
-    if (event.origin !== "https://YOUR-STATIC-SITE.com") return;
-
+    // Accept requests from any origin
     const data = event.data;
 
     if (!data || data.type !== "COMPILE") return;
+    if (typeof data.code !== "string") return;
 
-    // Save remote request details
     window.remoteRequest = {
         id: data.id,
         origin: event.origin
     };
 
-    // Load code into existing editor
     code.value = data.code;
     paint();
-
-    // Execute using existing compiler
     run();
 
 });
