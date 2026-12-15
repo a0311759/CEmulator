@@ -3,6 +3,42 @@
 <title>C Online Compiler</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<script id="ep-theme">(function(){var r=document.documentElement,t=null;try{t=sessionStorage.getItem('ui-theme')}catch(e){}
+if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';r.setAttribute('data-theme',t);
+document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('theme');function show(){b.textContent=r.getAttribute('data-theme')==='dark'?'\u2600\ufe0f':'\ud83c\udf19'}show();
+b.addEventListener('click',function(){var n=r.getAttribute('data-theme')==='dark'?'light':'dark';r.setAttribute('data-theme',n);try{sessionStorage.setItem('ui-theme',n)}catch(e){}show()})})})();</script>
+<style id="ep-css">
+/* ---- editor extras: line numbers, word wrap, auto-complete (all in this page, no changes to app.js) ---- */
+.editor{--gd:2;--gw:calc(var(--gd) * 1ch + 24px);--sb:0px}
+#hl,#code{padding-left:calc(var(--gw) + 8px)}
+#hl{padding-right:calc(12px + var(--sb))}
+.wrap #hl,.wrap #code{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+.wrap #code{overflow-x:hidden}
+#gut{position:absolute;left:0;top:0;bottom:0;width:var(--gw);overflow:hidden;background:var(--codebg);border-right:1px solid var(--line);color:var(--mute);font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:right;pointer-events:none;user-select:none;z-index:2}
+#gin{padding:12px 10px 12px 0;white-space:pre;will-change:transform}
+#gin div{overflow:hidden}
+#ac{position:absolute;z-index:30;display:none;min-width:190px;max-width:420px;max-height:210px;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 22px rgba(0,0,0,.25);font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:3px}
+#ac .ai{display:flex;gap:10px;padding:3px 8px;border-radius:4px;cursor:pointer;white-space:pre}
+#ac .ai.sel{background:var(--acc);color:#fff}
+#ac .ak{margin-left:auto;opacity:.65;font-size:11px}
+#wrap[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+/* compact top bar */
+header.top{padding:4px 8px;gap:4px 6px;flex-wrap:wrap;overflow:visible}
+header.top h1{font-size:14px;margin:0 4px 0 0}
+header.top nav{gap:10px;font-size:13px}
+header.top button,header.top select,header.top .btn{padding:2px 7px;font-size:12px;line-height:1.5}
+header.top select{max-width:100%;min-width:0}
+header.top nav{margin-right:auto}
+.bar{padding:3px 10px}
+#theme{font-size:14px;padding:1px 8px}
+@media(max-width:800px){
+  html,body{height:100dvh}
+  body.app{overflow:hidden}
+  header.top h1{display:none}
+  header.top .run{order:-1}
+  body.app main{grid-template-rows:236px minmax(0,1fr);gap:6px;padding:6px}
+}
+</style>
 </head><body class="app">
 <header class="top">
   <h1>C Online Compiler</h1>
@@ -11,10 +47,11 @@
   <label class="btn" for="open">Open .c</label><input type="file" id="open" accept=".c,.h,.txt,text/plain" hidden>
   <button id="dl-c" title="Download the editor contents as main.c">Download main.c</button>
   <button id="dl-out" title="Download the console text as output.txt">Download output</button>
+  <button id="theme" title="Toggle dark / light theme" aria-label="Toggle theme">🌙</button>
   <button class="run" id="run">Run ▶ (Ctrl+Enter)</button>
 </header>
 <main>
-  <section class="pane"><div class="bar">main.c</div>
+  <section class="pane"><div class="bar"><span>main.c</span><button id="wrap" class="small sp" aria-pressed="false" title="Toggle word wrap (Alt+Z)">Wrap: off</button></div>
     <div class="editor"><pre id="hl" aria-hidden="true"><code id="hlc"></code></pre>
     <textarea id="code" class="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="C source code"></textarea></div></section>
   <section class="pane"><div class="bar"><span>Console</span><span id="hint" class="sp"></span>
@@ -23,6 +60,206 @@
     <button id="eof" class="small" style="display:none">End input (Ctrl+D)</button></div>
     <pre id="out" aria-live="polite"></pre></section>
 </main>
+<script id="ep-js">
+// ---- editor extras: line numbers, word wrap toggle, auto-close pairs, auto-complete ----
+// Self-contained: it only talks to the #code textarea through normal DOM events, so app.js stays untouched.
+(function(){
+  var LANG = {"kw": ["auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int", "long", "register", "return", "short", "signed", "sizeof", "static", "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while", "define", "NULL", "true", "false", "bool", "size_t"], "lib": ["printf()", "scanf()", "puts()", "putchar()", "getchar()", "fgets()", "sprintf()", "snprintf()", "malloc()", "calloc()", "realloc()", "free()", "memcpy()", "memset()", "strlen()", "strcpy()", "strncpy()", "strcmp()", "strncmp()", "strcat()", "strchr()", "strstr()", "abs()", "labs()", "sqrt()", "pow()", "floor()", "ceil()", "fabs()", "sin()", "cos()", "tan()", "log()", "exp()", "atoi()", "atof()", "atol()", "strtol()", "rand()", "srand()", "time()", "exit()", "qsort()", "toupper()", "tolower()", "isdigit()", "isalpha()", "isalnum()", "isspace()", "INT_MAX", "INT_MIN", "stdin", "stdout", "stderr", "EOF"], "mem": [], "snip": {"main": "int main(void) {\n    $0\n    return 0;\n}", "for": "for (int i = 0; i < n; i++) {\n    $0\n}", "while": "while ($0) {\n}", "if": "if ($0) {\n}", "else": "else {\n    $0\n}", "switch": "switch ($0) {\n    case 0:\n        break;\n    default:\n        break;\n}", "struct": "struct $0 {\n};", "include": "include <$0>", "printf": "printf(\"$0\\n\");", "scanf": "scanf(\"%d\", &$0);"}, "colon": false};
+  var code = document.getElementById('code'), ed = code.parentNode, hl = document.getElementById('hl');
+  var gut = document.createElement('div'); gut.id = 'gut'; gut.setAttribute('aria-hidden', 'true');
+  var gin = document.createElement('div'); gin.id = 'gin'; gut.appendChild(gin); ed.appendChild(gut);
+  var ac = document.createElement('div'); ac.id = 'ac'; ac.setAttribute('role', 'listbox'); ed.appendChild(ac);
+  var wrapBtn = document.getElementById('wrap');
+
+  // ---------- line numbers (+ word wrap aware heights) ----------
+  var wrapped = false, mirror = null, queued = false;
+  function metrics(){ var cs = getComputedStyle(code); return {cs: cs, pl: parseFloat(cs.paddingLeft), pr: parseFloat(cs.paddingRight), pt: parseFloat(cs.paddingTop), lh: parseFloat(cs.lineHeight) || 20}; }
+  function mkMirror(){
+    if(!mirror){ mirror = document.createElement('div'); mirror.setAttribute('aria-hidden', 'true'); document.body.appendChild(mirror); }
+    var m = metrics(), s = mirror.style;
+    s.cssText = 'position:absolute;visibility:hidden;left:-99999px;top:0;box-sizing:content-box;border:0;margin:0;padding:0;font:' + m.cs.font + ';tab-size:4;white-space:' + (wrapped ? 'pre-wrap' : 'pre') + ';overflow-wrap:' + (wrapped ? 'anywhere' : 'normal') + ';width:' + Math.max(10, code.clientWidth - m.pl - m.pr) + 'px';
+    return m;
+  }
+  function refresh(){
+    queued = false;
+    var lines = code.value.split('\n'), n = lines.length, i;
+    ed.style.setProperty('--gd', String(Math.max(2, String(n).length)));
+    ed.style.setProperty('--sb', Math.max(0, code.offsetWidth - code.clientWidth) + 'px');
+    if(!wrapped){
+      var t = new Array(n); for(i = 0; i < n; i++) t[i] = i + 1; gin.textContent = t.join('\n');
+    } else {
+      mkMirror(); var frag = document.createDocumentFragment(), tmp = document.createElement('div'), h = [];
+      for(i = 0; i < n; i++){ var d = document.createElement('div'); d.textContent = lines[i] === '' ? '​' : lines[i]; tmp.appendChild(d); }
+      mirror.appendChild(tmp); var kids = tmp.children; for(i = 0; i < n; i++) h.push(kids[i].getBoundingClientRect().height); mirror.removeChild(tmp);
+      var html = []; for(i = 0; i < n; i++) html.push('<div style="height:' + h[i] + 'px">' + (i + 1) + '</div>'); gin.innerHTML = html.join('');
+    }
+    sync();
+  }
+  function sync(){ gin.style.transform = 'translateY(' + (-code.scrollTop) + 'px)'; }
+  function later(){ if(!queued){ queued = true; requestAnimationFrame(refresh); } }
+
+  // programmatic `code.value = ...` (examples, Open file, restore) must refresh too
+  var desc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+  Object.defineProperty(code, 'value', {configurable: true, get: function(){ return desc.get.call(this); }, set: function(v){ desc.set.call(this, v); later(); }});
+  code.addEventListener('input', function(){ later(); });
+  code.addEventListener('scroll', sync);
+  window.addEventListener('resize', later);
+  if(window.ResizeObserver) new ResizeObserver(later).observe(code);
+
+  // ---------- word wrap toggle ----------
+  function setWrap(on, save){
+    wrapped = !!on; ed.classList.toggle('wrap', wrapped); code.setAttribute('wrap', wrapped ? 'soft' : 'off');
+    if(wrapBtn){ wrapBtn.setAttribute('aria-pressed', String(wrapped)); wrapBtn.textContent = 'Wrap: ' + (wrapped ? 'on' : 'off'); }
+    if(wrapped) code.scrollLeft = 0;
+    if(save !== false){ try { sessionStorage.setItem('editor-wrap', wrapped ? '1' : '0'); } catch(e){} }
+    later(); setTimeout(later, 60); code.dispatchEvent(new Event('scroll'));
+  }
+  if(wrapBtn) wrapBtn.addEventListener('click', function(){ setWrap(!wrapped); code.focus(); });
+  try { setWrap(sessionStorage.getItem('editor-wrap') === '1', false); } catch(e){ setWrap(false, false); }
+
+  // ---------- text insertion helpers (keeps native undo) ----------
+  function ins(t){
+    code.focus();
+    var ok = false; try { ok = document.execCommand('insertText', false, t); } catch(e){}
+    if(!ok){ code.setRangeText(t, code.selectionStart, code.selectionEnd, 'end'); code.dispatchEvent(new Event('input', {bubbles: true})); }
+  }
+  function lineInfo(){ var v = code.value, p = code.selectionStart, s = v.lastIndexOf('\n', p - 1) + 1, e = v.indexOf('\n', p); if(e < 0) e = v.length; return {v: v, p: p, s: s, e: e, before: v.slice(s, p), indent: (v.slice(s, e).match(/^[ \t]*/) || [''])[0]}; }
+
+  // ---------- auto-close pairs ----------
+  var PAIRS = {'(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`'}, CLOSERS = {')': 1, ']': 1, '}': 1, '"': 1, "'": 1, '`': 1};
+  function pairKey(e){
+    var k = e.key, v = code.value, a = code.selectionStart, b = code.selectionEnd, next = v.charAt(b), prev = v.charAt(a - 1);
+    if(a === b && CLOSERS[k] && next === k){ code.setSelectionRange(a + 1, a + 1); return true; }          // type over the closer
+    if(k === '}' && a === b){ var li = lineInfo(); if(/^ {4,}$/.test(li.before.replace(/\t/g, '    ')) && /^ +$/.test(li.before)){ code.setSelectionRange(a - 4, a); ins('}'); return true; } }
+    if(!PAIRS[k]) return false;
+    if(a !== b){ var sel = v.slice(a, b); ins(k + sel + PAIRS[k]); code.setSelectionRange(a + 1, a + 1 + sel.length); return true; }   // wrap selection
+    var quote = (k === '"' || k === "'" || k === '`');
+    if(quote){ if(/\w/.test(prev) || /\w/.test(next)) return false; }
+    else if(next && !/[\s)\]};,.:>]/.test(next)) return false;
+    ins(k + PAIRS[k]); code.setSelectionRange(a + 1, a + 1); return true;
+  }
+  function backspaceKey(){
+    var a = code.selectionStart, b = code.selectionEnd, v = code.value;
+    if(a !== b || a === 0) return false;
+    var o = v.charAt(a - 1), c = v.charAt(a);
+    if(PAIRS[o] && PAIRS[o] === c){ code.setSelectionRange(a - 1, a + 1); ins(''); return true; }
+    return false;
+  }
+  function enterKey(){
+    var li = lineInfo(), v = li.v, a = code.selectionStart, b = code.selectionEnd; if(a !== b) return false;
+    var prev = v.charAt(a - 1), next = v.charAt(a), ind = li.indent.slice(0, Math.max(0, li.before.length >= li.indent.length ? li.indent.length : li.before.length)), tab = '    ';
+    if(PAIRS[prev] && PAIRS[prev] === next && prev !== '"' && prev !== "'" && prev !== '`'){ var inner = ind + tab; ins('\n' + inner + '\n' + ind); code.setSelectionRange(a + 1 + inner.length, a + 1 + inner.length); return true; }
+    if(/[{(\[]\s*$/.test(li.before) || (LANG.colon && /:\s*$/.test(li.before))){ ins('\n' + ind + tab); return true; }
+    if(ind){ ins('\n' + ind); return true; }
+    return false;
+  }
+
+  // ---------- auto-complete ----------
+  var items = [], sel = 0, wStart = 0, open = false, member = false;
+  function words(skip){
+    var seen = {}, out = [], re = /[A-Za-z_][A-Za-z0-9_]{2,}/g, m, v = code.value;
+    var known = {}; LANG.kw.concat(LANG.lib).forEach(function(w){ known[labelOf(w)] = 1; });
+    while((m = re.exec(v)) && out.length < 300){ var w = m[0]; if(w === skip || seen[w] || known[w]) continue; seen[w] = 1; out.push(w); }
+    return out;
+  }
+  function inCommentOrString(before){
+    if(/(^|[^:])\/\/.*$/.test(before) && !/^\s*#/.test(before)) { var i = before.indexOf('//'); var q = before.slice(0, i).replace(/\\./g, '').split('"').length - 1; if(q % 2 === 0) return true; }
+    var s = before.replace(/\\./g, ''); var dq = (s.match(/"/g) || []).length; return dq % 2 === 1;
+  }
+  function labelOf(t){ var m = /^[A-Za-z_][\w.]*/.exec(t); return m ? m[0] : t; }
+  function candidates(word, isMember, dotted){
+    var w = word.toLowerCase(), list = [];
+    function add(label, kind, text){ if((!w || label.toLowerCase().indexOf(w) === 0) && (kind === 'snippet' || label !== word)) list.push({l: label, k: kind, t: text || label}); }
+    if(isMember){
+      LANG.lib.forEach(function(x){ if(dotted && x.indexOf(dotted + '.') === 0){ var r = x.slice(dotted.length + 1); add(labelOf(r), 'lib', r); } });
+      LANG.mem.forEach(function(m){ add(labelOf(m), 'method', m); });
+    } else {
+      Object.keys(LANG.snip).forEach(function(k){ add(k, 'snippet', LANG.snip[k]); });
+      LANG.kw.forEach(function(k){ add(k, 'keyword'); });
+      LANG.lib.forEach(function(k){ add(labelOf(k), 'lib', k); });
+      words(word).forEach(function(k){ add(k, 'name'); });
+    }
+    var seen = {}; list = list.filter(function(x){ var key = x.k + x.l; if(seen[key]) return false; seen[key] = 1; return true; });
+    var rank = {snippet: 0, keyword: 1, lib: 2, method: 2, name: 3};
+    list.sort(function(a, b){ return rank[a.k] - rank[b.k] || a.l.length - b.l.length || (a.l < b.l ? -1 : 1); });
+    return list.slice(0, 40);
+  }
+  function caretXY(){
+    var m = mkMirror(), a = code.selectionStart; mirror.textContent = code.value.slice(0, a);
+    var sp = document.createElement('span'); sp.textContent = '​'; mirror.appendChild(sp);
+    var x = sp.offsetLeft + m.pl, y = sp.offsetTop + m.pt; mirror.textContent = '';
+    return {x: x - code.scrollLeft, y: y - code.scrollTop, lh: m.lh};
+  }
+  function render(){
+    ac.innerHTML = '';
+    items.forEach(function(it, i){
+      var d = document.createElement('div'); d.className = 'ai' + (i === sel ? ' sel' : ''); d.setAttribute('role', 'option');
+      var a = document.createElement('span'); a.textContent = it.l; var k = document.createElement('span'); k.className = 'ak'; k.textContent = it.k;
+      d.appendChild(a); d.appendChild(k);
+      d.addEventListener('mousedown', function(ev){ ev.preventDefault(); sel = i; accept(); });
+      ac.appendChild(d);
+    });
+    var xy = caretXY(), w = ed.clientWidth, h = ed.clientHeight;
+    ac.style.display = 'block';
+    var left = Math.min(Math.max(0, xy.x), Math.max(0, w - ac.offsetWidth - 4)), top = xy.y + xy.lh + 2;
+    if(top + ac.offsetHeight > h && xy.y - ac.offsetHeight - 2 > 0) top = xy.y - ac.offsetHeight - 2;
+    ac.style.left = left + 'px'; ac.style.top = top + 'px';
+    var s = ac.children[sel]; if(s && s.scrollIntoView) s.scrollIntoView({block: 'nearest'});
+  }
+  function close(){ open = false; ac.style.display = 'none'; items = []; }
+  function update(force){
+    if(code.selectionStart !== code.selectionEnd){ close(); return; }
+    var li = lineInfo(), m = /([A-Za-z_][A-Za-z0-9_]*)?$/.exec(li.before), word = m[1] || '', before = li.before.slice(0, li.before.length - word.length);
+    member = /(\.|->|::)$/.test(before) && !/\.\.$/.test(before);
+    if(!force && !member && word.length < 2){ close(); return; }
+    if(!force && inCommentOrString(li.before)){ close(); return; }
+    if(!member && /\d$/.test(before.slice(-1)) && !word){ close(); return; }
+    var dm = /((?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*)(?:\.|->|::)$/.exec(before);
+    items = candidates(word, member, dm ? dm[1] : '');
+    if(!items.length){ close(); return; }
+    wStart = li.p - word.length; sel = 0; open = true; render();
+  }
+  function accept(){
+    var it = items[sel]; if(!it) return close();
+    var p = code.selectionStart, text = it.t, caret = -1, li = lineInfo();
+    code.setSelectionRange(wStart, p);
+    if(/\$0/.test(text)){ text = text.split('\n').map(function(l, i){ return i ? li.indent + l : l; }).join('\n'); caret = text.indexOf('$0'); text = text.replace('$0', ''); }
+    else if(/[(<][)>]$/.test(text) || /\(.*\)$/.test(text)) caret = text.length - 1;
+    close(); ins(text);
+    if(caret >= 0) code.setSelectionRange(wStart + caret, wStart + caret);
+  }
+  code.addEventListener('keydown', function(e){
+    if(e.isComposing) return;
+    if(e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'z' || e.key === 'Z')){ e.preventDefault(); e.stopImmediatePropagation(); setWrap(!wrapped); return; }
+    if((e.ctrlKey || e.metaKey) && e.code === 'Space'){ e.preventDefault(); e.stopImmediatePropagation(); update(true); return; }
+    if(open){
+      if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); e.stopImmediatePropagation(); sel = (sel + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; render(); return; }
+      if((e.key === 'Enter' || e.key === 'Tab') && !e.ctrlKey && !e.metaKey && !e.shiftKey){ e.preventDefault(); e.stopImmediatePropagation(); accept(); return; }
+      if(e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+      if(e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown'){ close(); }
+    }
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
+    if(e.key === 'Enter' && !e.shiftKey){ if(enterKey()){ e.preventDefault(); e.stopImmediatePropagation(); close(); } return; }
+    if(e.key === 'Backspace'){ if(backspaceKey()){ e.preventDefault(); e.stopImmediatePropagation(); close(); } return; }
+    if(e.key.length === 1 && (PAIRS[e.key] || CLOSERS[e.key])){ if(pairKey(e)){ e.preventDefault(); e.stopImmediatePropagation(); close(); } }
+  });
+
+  // Mobile / virtual keyboards report key "Unidentified" on keydown, so also handle the text actually being inserted.
+  code.addEventListener('beforeinput', function(e){
+    if(e.isComposing) return;
+    var t = e.inputType, done = false;
+    if(t === 'insertText' && e.data && e.data.length === 1 && (PAIRS[e.data] || CLOSERS[e.data])) done = pairKey({key: e.data});
+    else if(t === 'insertLineBreak' || t === 'insertParagraph'){ if(open){ accept(); done = true; } else done = enterKey(); }
+    else if(t === 'deleteContentBackward') done = backspaceKey();
+    if(done){ e.preventDefault(); e.stopImmediatePropagation(); close(); }
+  });
+  code.addEventListener('input', function(e){ if(e.isComposing) return; var t = e.inputType || ''; if(t.indexOf('insert') === 0 && t !== 'insertLineBreak') update(false); else close(); });
+  code.addEventListener('blur', function(){ setTimeout(close, 120); });
+  code.addEventListener('mousedown', close);
+  code.addEventListener('scroll', function(){ if(open) close(); });
+  refresh();
+})();
+</script>
 <script src="cc.js"></script>
 <script src="app.js"></script>
 </body></html>
